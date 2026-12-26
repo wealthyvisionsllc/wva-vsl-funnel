@@ -109,33 +109,17 @@ export function Founder() {
   return (
     <section className="band" id="founder">
       <div className="wrap block-section reveal founder">
-        <div className="photos">
-          <div className="portrait">
-            <Image
-              src={media.portrait}
-              alt={brand.founder}
-              fill
-              sizes="(max-width: 500px) calc(100vw - 40px), 502px"
-              className="object-cover"
-            />
-            <div>
-              <strong>{brand.founder}</strong>
-              <span>Founder · {brand.name}</span>
-            </div>
-          </div>
-          <div className="gallery">
-            {media.gallery.map((photo) => (
-              <div key={photo.src}>
-                <Image
-                  src={photo.src}
-                  alt={photo.label}
-                  fill
-                  sizes="(max-width: 500px) 30vw, 161px"
-                  className="object-cover"
-                  style={{ objectPosition: photo.position }}
-                />
-              </div>
-            ))}
+        <div className="portrait">
+          <Image
+            src={media.portrait}
+            alt={brand.founder}
+            fill
+            sizes="(max-width: 500px) calc(100vw - 40px), (max-width: 960px) 460px, 502px"
+            className="object-cover"
+          />
+          <div>
+            <strong>{brand.founder}</strong>
+            <span>Founder · {brand.name}</span>
           </div>
         </div>
         <div>

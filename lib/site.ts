@@ -42,12 +42,7 @@ export const media = {
   vsl: "/intro.mp4", // Hosted MP4, YouTube, or Vimeo URL
   captions: "",
   thankYouVideo: "",
-  portrait: "/abel-melendez.webp",
-  gallery: [
-    { label: "Abel Melendez in a denim jacket at the park", src: "/abel-park.webp", position: "50% 19%" },
-    { label: "Abel on a rooftop overlooking the skyline at sunset", src: "/abel-skyline.webp", position: "center" },
-    { label: "Wall Street portrait of Abel with trading charts", src: "/abel-wall-street.webp", position: "50% 22%" },
-  ],
+  portrait: "/abel-park.webp",
   dashboard: "",
   stories: [] as StudentStory[],
 };
