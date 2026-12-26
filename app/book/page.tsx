@@ -1,9 +1,14 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Calendar } from "@/components/calendar";
 import { Subpage } from "@/components/subpage";
+import { bookingAllowed, bookingCookie } from "@/lib/booking";
 
 export const metadata = { title: "Schedule Your Strategy Call", robots: { index: false } };
 
-export default function Book() {
+export default async function Book() {
+  const access = (await cookies()).get(bookingCookie.name)?.value;
+  if (!bookingAllowed(access)) redirect("/apply");
   return (
     <Subpage
       eyebrow="Free strategy call"

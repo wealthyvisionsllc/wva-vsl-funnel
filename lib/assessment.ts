@@ -5,9 +5,18 @@ export const questions = {
   market: ["Futures", "Forex", "Both Futures and Forex", "Other"],
   coached: ["Yes", "No"],
   investment: [
-    "Ready to invest if it’s a fit",
-    "Open to discussing the investment",
-    "I need free education first",
+    "Yes, I can invest at least $1,000 upfront if this is a fit",
+    "No, I cannot invest $1,000 at this time",
+  ],
+  timeline: ["Immediately", "Within the next 30 days", "Later than 30 days", "I am just exploring"],
+  hours: ["Less than 5 hours per week", "5–10 hours per week", "More than 10 hours per week"],
+  coachable: [
+    "Yes, I will follow a structured process and receive feedback",
+    "No, I am not willing to follow a structured process",
+  ],
+  intent: [
+    "I want education and a structured trading process",
+    "I am looking for guaranteed profits, signals, or someone to trade for me",
   ],
 } as const;
 
@@ -43,6 +52,10 @@ export const background = z
 export const goals = z.object({
   goals: paragraph,
   investment: z.enum(questions.investment),
+  timeline: z.enum(questions.timeline),
+  hours: z.enum(questions.hours),
+  coachable: z.enum(questions.coachable),
+  intent: z.enum(questions.intent),
 });
 export const contact = z.object({
   name: text.refine((name) => /\S+\s+\S+/.test(name), "Enter your first and last name."),
@@ -76,7 +89,13 @@ export const assessment = trading
 export type Application = z.infer<typeof assessment>;
 export type Answers = Partial<Record<keyof Application, string | boolean>>;
 
-// This decision runs on the server. The introductory call does not guarantee admission.
+// Beginners may qualify. Experience is recorded, but it is not a booking requirement.
 export function qualifies(data: Application) {
-  return data.experience !== questions.experience[0] && data.investment !== questions.investment[2];
+  return (
+    data.investment === questions.investment[0] &&
+    (data.timeline === questions.timeline[0] || data.timeline === questions.timeline[1]) &&
+    data.hours !== questions.hours[0] &&
+    data.coachable === questions.coachable[0] &&
+    data.intent === questions.intent[0]
+  );
 }

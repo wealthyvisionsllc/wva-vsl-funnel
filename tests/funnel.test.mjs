@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { assessment, qualifies, questions } from "../lib/assessment.ts";
 import { saveApplication } from "../lib/integrations.ts";
 import { enrollmentLink } from "../scripts/enrollment.mjs";
+import { bookingAllowed, issueBooking } from "../lib/booking.ts";
 
 const input = {
   experience: questions.experience[2],
@@ -11,6 +12,10 @@ const input = {
   coached: "No",
   goals: "Journal every decision.",
   investment: questions.investment[0],
+  timeline: questions.timeline[0],
+  hours: questions.hours[1],
+  coachable: questions.coachable[0],
+  intent: questions.intent[0],
   name: "Test Applicant",
   phone: "+1 (202) 555-0111",
   email: "test@example.invalid",
@@ -23,7 +28,14 @@ const input = {
 
 test("server decides eligibility, even when the client submits a qualification flag", () => {
   assert.ok(qualifies(assessment.parse(input)));
-  for (const changes of [{ experience: "Just starting" }, { investment: questions.investment[2] }]) {
+  assert.ok(qualifies(assessment.parse({ ...input, experience: "Just starting" })));
+  for (const changes of [
+    { investment: questions.investment[1] },
+    { timeline: questions.timeline[2] },
+    { hours: questions.hours[0] },
+    { coachable: questions.coachable[1] },
+    { intent: questions.intent[1] },
+  ]) {
     const applicant = assessment.parse({ ...input, ...changes, qualified: true });
     assert.equal(qualifies(applicant), false);
     assert.equal("qualified" in applicant, false);
@@ -97,6 +109,14 @@ test("a failed CRM delivery is not reported as success", async (t) => {
 test("production never falls back to saving local applications", async () => {
   Object.assign(process.env, { NODE_ENV: "production", CLOSE_API_KEY: "", CRM_WEBHOOK_URL: "" });
   await assert.rejects(saveApplication(input, true), /Missing CRM/);
+});
+
+test("booking access requires a signed, unexpired token", () => {
+  process.env.BOOKING_SECRET = "test-booking-secret";
+  const token = issueBooking();
+  assert.ok(bookingAllowed(token));
+  assert.equal(bookingAllowed("1.deadbeef"), false);
+  assert.equal(bookingAllowed(), false);
 });
 
 test("the private Whop handoff requires an exact approved Close lead", async (t) => {

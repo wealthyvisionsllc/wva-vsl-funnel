@@ -29,6 +29,10 @@ async function close(lead: Lead, key: string) {
     `Coaching: ${lead.coached === "Yes" ? lead.coachingHistory : "None"}`,
     `Goals: ${lead.goals}`,
     `Investment: ${lead.investment}`,
+    `Start: ${lead.timeline}`,
+    `Weekly commitment: ${lead.hours}`,
+    `Coachability: ${lead.coachable}`,
+    `Intent: ${lead.intent}`,
     `Contact consent: ${lead.consent}; email marketing consent: ${lead.marketing}`,
     ...Object.entries(lead.utm).map(([key, value]) => `${key}: ${value}`),
   ].join("\n");

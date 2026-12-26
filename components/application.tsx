@@ -225,9 +225,14 @@ export default function ApplicationForm() {
               "What would you like to improve over the next six months?",
               "Describe a skill or habit you’d like to develop.",
             )}
-            {select("investment", "Are you willing to invest in professional coaching?")}
+            {select("investment", "If this is a fit, can you invest at least $1,000 upfront?")}
+            {select("timeline", "If the program is a fit, when could you start?")}
+            {select("hours", "How many hours per week can you commit?")}
+            {select("coachable", "Are you willing to follow a structured process and receive feedback?")}
+            {select("intent", "What are you looking for?")}
             <p className="text-sm">
-              The call is free. Mentorship is a paid program with no guaranteed financial outcome.
+              The call is free. The six-month mentorship is $2,499 paid in full, or $1,000 upfront followed by
+              three monthly payments of $500. There is no guaranteed financial outcome.
             </p>
           </>
         )}

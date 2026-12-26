@@ -1,4 +1,6 @@
+import { NextResponse } from "next/server";
 import { assessment, qualifies } from "@/lib/assessment";
+import { bookingCookie, issueBooking } from "@/lib/booking";
 import { saveApplication } from "@/lib/integrations";
 import { brand, funnel } from "@/lib/site";
 
@@ -78,8 +80,12 @@ export async function POST(request: Request) {
     if (!(await verified(parsed.data.token, origin.hostname)))
       return fail(403, "Verification failed. Please try again.");
     const qualified = qualifies(parsed.data);
+    const token = qualified ? issueBooking() : "";
+    if (qualified && !token) return fail(503, "Booking is not configured. Please try again later.");
     const { preview } = await saveApplication(parsed.data, qualified);
-    return Response.json({ next: qualified ? funnel.book : funnel.education, preview });
+    const response = NextResponse.json({ next: qualified ? funnel.book : funnel.education, preview });
+    if (token) response.cookies.set(bookingCookie.name, token, bookingCookie.options);
+    return response;
   } catch {
     console.error("WVA: application verification or CRM delivery failed.");
     return fail(503, "We couldn’t confirm your application. Please try again in a few minutes.");

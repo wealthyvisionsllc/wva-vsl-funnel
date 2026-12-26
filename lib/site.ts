@@ -252,7 +252,7 @@ export const faq = [
   ],
   [
     "Do I need trading experience?",
-    "The program is designed for traders who know the basics but struggle to execute consistently. If you’re brand new, we recommend starting with our free community.",
+    "Beginners are welcome. The program is built first for traders who already understand the basics but still struggle with consistency, execution, risk management and trading psychology.",
   ],
   [
     "What markets do you teach?",
@@ -284,6 +284,6 @@ export const faq = [
   ],
   [
     "What happens after I apply?",
-    "Based on your answers, you’ll be invited to choose a call time or directed to free education first. Applying does not enroll you or guarantee admission.",
+    "If you can invest at least $1,000 upfront, start within 30 days, commit at least 5 hours a week and follow a structured process, you’ll be invited to choose a call time. Otherwise we’ll direct you to free education. Applying does not enroll you or guarantee admission.",
   ],
 ];
