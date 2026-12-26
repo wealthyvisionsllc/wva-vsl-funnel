@@ -266,8 +266,9 @@ export const founder = {
 
 export const faith = {
   title: "Build the Trader. Not Just the Trading Account.",
-  verse: "He that is faithful in that which is least is faithful also in much…",
-  reference: "Luke 16:10 · KJV",
+  verse:
+    "Whoever can be trusted with very little can also be trusted with much, and whoever is dishonest with very little will also be dishonest with much.",
+  reference: "Luke 16:10 · NIV",
   text: "At WVA, Christian stewardship starts with the small decisions: waiting patiently, honoring a risk limit and having the humility to admit when you’re wrong. Money is a tool, not your identity. Developing discipline and taking responsibility matter as much as developing a strategy. Faith is not a promise of financial success.",
 };
 
