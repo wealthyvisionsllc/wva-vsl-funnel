@@ -22,6 +22,7 @@ export function Navigation() {
         {[
           ["method", "The ICE Method"],
           ["mentorship", "Mentorship"],
+          ["stories", "Stories"],
           ["founder", "About Abel"],
           ["faq", "FAQ"],
         ].map(([id, title]) => (

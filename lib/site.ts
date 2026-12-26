@@ -45,7 +45,64 @@ export const media = {
   thankYouVideo: "",
   portrait: "/abel-park.webp",
   dashboard: "",
-  stories: [] as StudentStory[],
+  stories: [
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Eric Lewis",
+      video: "/stories/eric-lewis.mp4",
+      image: "/stories/eric-lewis.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Jeanice Lewis",
+      video: "/stories/jeanice-lewis.mp4",
+      image: "/stories/jeanice-lewis.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Jose Lopez",
+      video: "/stories/jose-lopez.mp4",
+      image: "/stories/jose-lopez.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Michael Anderson",
+      video: "/stories/michael-anderson.mp4",
+      image: "/stories/michael-anderson.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Christian Giraldo",
+      video: "/stories/christian-giraldo.mp4",
+      image: "/stories/christian-giraldo.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Charles",
+      video: "/stories/charles.mp4",
+      image: "/stories/charles.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "DJ Keez",
+      video: "/stories/dj-keez.mp4",
+      image: "/stories/dj-keez.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Gravity",
+      video: "/stories/gravity.mp4",
+      image: "/stories/gravity.webp",
+    },
+  ] as StudentStory[],
 };
 
 export const hero = {

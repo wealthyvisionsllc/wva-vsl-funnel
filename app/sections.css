@@ -1,6 +1,5 @@
 .pain-grid,
 .cards,
-.stories,
 .comparison,
 .method-grid,
 .program,
@@ -16,13 +15,11 @@
 .method-grid,
 .program,
 .months,
-.stories,
 .community {
   margin-top: 48px;
 }
 .pain-grid,
-.cards,
-.stories {
+.cards {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .pain-grid {
@@ -342,13 +339,74 @@
   margin-top: 9px;
   max-width: 560px;
 }
+.stories-carousel {
+  margin-top: 48px;
+}
 .stories {
+  display: flex;
   align-items: start;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.stories::-webkit-scrollbar {
+  display: none;
 }
 .stories article {
+  flex: 0 0 calc((100% - 40px) / 3);
+  scroll-snap-align: start;
   padding: 22px;
   display: grid;
   gap: 18px;
+}
+.stories-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+.stories-controls > button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #0c1210;
+  color: #f7faf9;
+}
+.stories-controls > button:hover:not(:disabled) {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.stories-controls > button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.stories-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stories-dots button {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff3d;
+}
+.stories-dots button.active {
+  width: 22px;
+  background: var(--mint);
+}
+.stories-status {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
 }
 .stories video,
 .stories img {
@@ -359,6 +417,7 @@
   aspect-ratio: 9/16;
   object-fit: contain;
   background: #000;
+  max-height: 640px;
 }
 .stories blockquote {
   line-height: 1.7;
@@ -544,6 +603,9 @@ summary::-webkit-details-marker {
   color: #d1dad6;
 }
 @media (max-width: 960px) {
+  .stories article {
+    flex-basis: calc((100% - 20px) / 2);
+  }
   .method-grid,
   .program,
   .founder,
@@ -589,7 +651,7 @@ summary::-webkit-details-marker {
   .method-grid,
   .program,
   .months,
-  .stories,
+  .stories-carousel,
   .community {
     margin-top: 32px;
   }
@@ -688,14 +750,18 @@ summary::-webkit-details-marker {
     padding: 24px;
   }
   .stories {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
     gap: 14px;
   }
   .stories article {
-    min-width: 86%;
-    scroll-snap-align: start;
+    flex-basis: 86%;
+  }
+  .stories video {
+    aspect-ratio: auto;
+    height: min(52vh, 420px);
+    max-height: min(52vh, 420px);
+  }
+  .stories-carousel {
+    padding-bottom: 72px;
   }
   .dash-content > div {
     padding: 14px;

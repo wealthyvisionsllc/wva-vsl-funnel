@@ -11,6 +11,7 @@ import {
 import { brand, founder, funnel, media, program } from "@/lib/site";
 import { Mark } from "./brand";
 import { PriceChart } from "./charts";
+import { StoriesCarousel } from "./stories-carousel";
 
 export function Dashboard() {
   if (media.dashboard)
@@ -61,30 +62,7 @@ export function Stories() {
       <div className="eyebrow">Student stories</div>
       <h2>{program.storiesTitle}</h2>
       {stories.length > 0 ? (
-        <div className="stories" tabIndex={0} role="region" aria-label="Student stories">
-          {stories.map((s) => (
-            <article className="panel" key={s.attribution + s.category}>
-              <span className="micro">{s.category}</span>
-              {s.video && (
-                <video
-                  controls
-                  playsInline
-                  preload="none"
-                  poster={s.image}
-                  src={s.video}
-                  aria-label={s.attribution}
-                >
-                  {s.captions && <track src={s.captions} kind="captions" srcLang="en" label="English" />}
-                </video>
-              )}
-              {s.image && !s.video && (
-                <Image src={s.image} alt={s.alt || s.category} width={540} height={680} unoptimized />
-              )}
-              {s.quote && <blockquote>“{s.quote}”</blockquote>}
-              <strong>{s.attribution}</strong>
-            </article>
-          ))}
-        </div>
+        <StoriesCarousel stories={stories} />
       ) : (
         <div className="community panel">
           <MessageSquareText size={32} />
