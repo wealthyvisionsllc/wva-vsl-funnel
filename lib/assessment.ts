@@ -12,6 +12,14 @@ export const questions = {
     "Understanding market structure",
   ],
   commitment: ["Yes, I'm 100% committed", "I'm interested but still exploring", "I'm not sure yet"],
+  goals: [
+    "A structured trading process",
+    "More consistent execution",
+    "Better risk management",
+    "Stronger discipline and psychology",
+    "Accountability and coaching",
+    "The ability to trade independently",
+  ],
   time: ["Less than 1 hour", "1 - 2 hours", "2 - 4 hours", "4 - 6 hours", "Full-time (6+ hours)"],
   income: ["Under $2,000", "$2,000 - $5,000", "$5,000 - $10,000", "$10,000 - $20,000", "$20,000+"],
   investment: [
@@ -21,7 +29,6 @@ export const questions = {
   ],
 } as const;
 
-const paragraph = z.string().trim().min(10, "Please share at least 10 characters.").max(1200);
 const text = z
   .string()
   .trim()
@@ -36,7 +43,7 @@ export const trading = z.object({
 
 export const background = z.object({
   commitment: z.enum(questions.commitment),
-  goals: paragraph,
+  goals: z.enum(questions.goals),
   time: z.enum(questions.time),
 });
 

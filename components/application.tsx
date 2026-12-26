@@ -115,22 +115,6 @@ export default function ApplicationForm() {
       </label>
     );
   }
-  function paragraph(key: "goals", label: string, hint: string) {
-    return (
-      <label>
-        {label}
-        <textarea
-          name={key}
-          required
-          minLength={10}
-          maxLength={1200}
-          placeholder={hint}
-          value={String(answers[key] || "")}
-          onChange={(e) => change(key, e.target.value)}
-        />
-      </label>
-    );
-  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -202,11 +186,7 @@ export default function ApplicationForm() {
         {step === 1 && (
           <>
             {select("commitment", "Are you serious about becoming a profitable trader?")}
-            {paragraph(
-              "goals",
-              "What do you hope to gain from working with Abel and the Wealthy Visions team?",
-              "Share the outcome you want from this next step.",
-            )}
+            {select("goals", "What do you hope to gain from working with Abel and the Wealthy Visions team?")}
             {select("time", "How much time per day can you dedicate to trading?")}
           </>
         )}
@@ -219,10 +199,6 @@ export default function ApplicationForm() {
             {select("investment", "Are you ready and able to invest in yourself to become a profitable trader?")}
             <p className="text-sm">
               Joining the Wealthy Visions Ecosystem requires an investment in yourself and your trading future.
-            </p>
-            <p className="text-sm">
-              The call is free. The six-month mentorship is $2,499 paid in full, or $1,000 upfront followed by
-              three monthly payments of $500. There is no guaranteed financial outcome.
             </p>
           </>
         )}

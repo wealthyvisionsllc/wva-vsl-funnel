@@ -9,7 +9,7 @@ const input = {
   experience: questions.experience[2],
   challenge: questions.challenge[3],
   commitment: questions.commitment[0],
-  goals: "Journal every decision.",
+  goals: questions.goals[1],
   time: questions.time[2],
   income: questions.income[2],
   investment: questions.investment[0],
@@ -45,7 +45,7 @@ test("required fields, consent and spam checks", () => {
     { income: "other" },
     { investment: "other" },
     { challenge: "other" },
-    { goals: " " },
+    { goals: "Journal every decision." },
     { utm: { other: "no" } },
   ])
     assert.equal(assessment.safeParse({ ...input, ...change }).success, false);
