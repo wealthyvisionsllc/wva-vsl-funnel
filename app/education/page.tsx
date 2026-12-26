@@ -1,30 +1,30 @@
-import { BookOpen } from "lucide-react";
 import { Subpage } from "@/components/subpage";
 import { CTA } from "@/components/tracking";
 import { funnel } from "@/lib/site";
 
-export const metadata = { title: "Free Trading Education", robots: { index: false } };
+export const metadata = { title: "Your Trading Journey Doesn't Stop Here", robots: { index: false } };
 
 export default function Education() {
   return (
     <Subpage
-      eyebrow="Your next step"
-      title="Start with free education."
-      intro="Based on your answers, we recommend building a foundation in our free WVA community before considering paid mentorship."
+      eyebrow="We're still here to help"
+      title="Your Trading Journey Doesn't Stop Here."
+      intro="While our private mentorship may not be the right next step for you today, we're giving you free access to the resources you need to continue developing as a trader."
     >
       <div className="panel follow">
-        <BookOpen size={32} />
-        <h2>Begin with one simple habit.</h2>
+        <h2>Keep building, at your own pace.</h2>
         <p>
-          For your next five practice sessions, write down your plan before you open a chart. After each
-          session, record one decision you followed through on and one you’d like to improve.
+          You can start with the free WVA trading course, then bring your questions to the community. When
+          your timing, commitment or investment readiness changes, you’re welcome to apply again.
         </p>
-        <p>
-          Bring your questions to the community. You can apply again when you’re ready to explore coaching.
-        </p>
-        <CTA source="education" href={funnel.community}>
-          Join the Free WVA Community
-        </CTA>
+        <div className="offer-actions">
+          <CTA source="education-course" href={funnel.course}>
+            Claim Your Free Trading Course
+          </CTA>
+          <CTA source="education-community" href={funnel.community}>
+            Join Our Free Trading Community
+          </CTA>
+        </div>
       </div>
     </Subpage>
   );

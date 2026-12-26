@@ -29,6 +29,7 @@ export const funnel = {
   education: "/education",
   thanks: "/thank-you",
   community: "https://whop.com/wealthy-visions-academy/free-community1/",
+  course: "https://whop.com/wealthy-visions-trading/wealthy-visions-academy/",
   calendar: process.env.NEXT_PUBLIC_CALENDAR_URL || "",
   analytics: process.env.NEXT_PUBLIC_GA_ID || "",
   pixel: process.env.NEXT_PUBLIC_META_PIXEL_ID || "",
@@ -284,6 +285,6 @@ export const faq = [
   ],
   [
     "What happens after I apply?",
-    "If you can invest at least $1,000 upfront, start within 30 days, commit at least 5 hours a week and follow a structured process, you’ll be invited to choose a call time. Otherwise we’ll direct you to free education. Applying does not enroll you or guarantee admission.",
+    "If you can invest at least $1,000 upfront, start within 30 days, commit at least 5 hours a week and follow a structured process, you’ll be invited to choose a call time. Otherwise we’ll offer free access to the WVA trading course and community. Applying does not enroll you or guarantee admission.",
   ],
 ];

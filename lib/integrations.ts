@@ -21,7 +21,7 @@ async function post(url: string, payload: unknown, headers: Record<string, strin
 
 async function close(lead: Lead, key: string) {
   const description = [
-    `WVA strategy call · ${lead.qualified ? "Booking eligible" : "Free education"}`,
+    `WVA strategy call · ${lead.qualified ? "Qualified lead" : "Unqualified lead"}`,
     `Submitted: ${lead.submittedAt}`,
     `Experience: ${lead.experience}`,
     `Market: ${lead.market === "Other" ? lead.otherMarket : lead.market}`,
@@ -36,11 +36,15 @@ async function close(lead: Lead, key: string) {
     `Contact consent: ${lead.consent}; email marketing consent: ${lead.marketing}`,
     ...Object.entries(lead.utm).map(([key, value]) => `${key}: ${value}`),
   ].join("\n");
+  const status = lead.qualified
+    ? process.env.CLOSE_QUALIFIED_STATUS_ID
+    : process.env.CLOSE_UNQUALIFIED_STATUS_ID;
   const result = await post(
     "https://api.close.com/api/v1/lead/",
     {
       name: lead.name,
       description,
+      ...(status ? { status_id: status } : {}),
       contacts: [
         {
           name: lead.name,
@@ -72,6 +76,17 @@ async function subscribe(lead: Lead) {
   const { contact } = await sync.json();
   if (!contact?.id) throw new Error("Missing ActiveCampaign contact");
   await post(`${api}/contactLists`, { contactList: { list, contact: contact.id, status: 1 } }, headers);
+  if (lead.qualified) return;
+  const tag = process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID;
+  const automation = process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID;
+  if (tag) await post(`${api}/contactTags`, { contactTag: { contact: contact.id, tag } }, headers);
+  if (automation) {
+    await post(
+      `${api}/contactAutomations`,
+      { contactAutomation: { contact: contact.id, automation } },
+      headers,
+    );
+  }
 }
 
 export async function saveApplication(data: Application, qualified: boolean) {

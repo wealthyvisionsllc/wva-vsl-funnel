@@ -70,9 +70,13 @@ test("required fields, conditional answers, consent and spam checks", () => {
 function providers(t) {
   Object.assign(process.env, {
     CLOSE_API_KEY: "test",
+    CLOSE_QUALIFIED_STATUS_ID: "",
+    CLOSE_UNQUALIFIED_STATUS_ID: "",
     ACTIVECAMPAIGN_URL: "https://ac.example.invalid",
     ACTIVECAMPAIGN_API_KEY: "test",
     ACTIVECAMPAIGN_LIST_ID: "10",
+    ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID: "",
+    ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID: "",
     CRM_WEBHOOK_URL: "",
   });
   const calls = [];
@@ -98,6 +102,42 @@ test("opted-in applicants are synced before subscribing to the selected ActiveCa
   assert.equal(calls[1].url, "https://ac.example.invalid/api/3/contact/sync");
   assert.equal(calls[2].url, "https://ac.example.invalid/api/3/contactLists");
   assert.deepEqual(calls[2].body, { contactList: { list: "10", contact: "15", status: 1 } });
+});
+
+test("unqualified Close leads receive the unqualified status when it is configured", async (t) => {
+  const calls = providers(t);
+  process.env.CLOSE_UNQUALIFIED_STATUS_ID = "stat_unqualified";
+  await saveApplication(input, false);
+  assert.equal(calls[0].body.status_id, "stat_unqualified");
+  assert.match(calls[0].body.description, /Unqualified lead/);
+});
+
+test("consenting unqualified applicants are tagged and enrolled in the nurture automation", async (t) => {
+  const calls = providers(t);
+  process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
+  process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
+  await saveApplication({ ...input, marketing: true }, false);
+  assert.equal(calls[3].url, "https://ac.example.invalid/api/3/contactTags");
+  assert.deepEqual(calls[3].body, { contactTag: { contact: "15", tag: "7" } });
+  assert.equal(calls[4].url, "https://ac.example.invalid/api/3/contactAutomations");
+  assert.deepEqual(calls[4].body, { contactAutomation: { contact: "15", automation: "22" } });
+});
+
+test("unqualified applicants without marketing consent are not tagged or enrolled", async (t) => {
+  const calls = providers(t);
+  process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
+  process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
+  await saveApplication(input, false);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].body.description, /Unqualified lead/);
+});
+
+test("qualified applicants are not enrolled in the unqualified nurture automation", async (t) => {
+  const calls = providers(t);
+  process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
+  process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
+  await saveApplication({ ...input, marketing: true }, true);
+  assert.equal(calls.length, 3);
 });
 
 test("a failed CRM delivery is not reported as success", async (t) => {

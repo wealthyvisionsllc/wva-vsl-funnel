@@ -166,6 +166,25 @@ progress::-webkit-progress-value {
 .follow .cta {
   margin-top: 28px;
 }
+.offer-actions {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+}
+.offer-actions .cta {
+  margin-top: 0;
+  width: 100%;
+}
+.offer-actions .cta + .cta {
+  background: transparent;
+  color: var(--mint);
+  border-color: var(--edge);
+  box-shadow: none;
+}
+.offer-actions .cta + .cta:hover {
+  background: var(--wash);
+  color: var(--mint);
+}
 .follow p + p,
 .legal p + p {
   margin-top: 14px;
