@@ -49,13 +49,6 @@ export const media = {
     {
       verified: true,
       category: "Student story",
-      attribution: "Eric Lewis",
-      video: "/stories/eric-lewis.mp4",
-      image: "/stories/eric-lewis.webp",
-    },
-    {
-      verified: true,
-      category: "Student story",
       attribution: "Jeanice Lewis",
       video: "/stories/jeanice-lewis.mp4",
       image: "/stories/jeanice-lewis.webp",
@@ -101,6 +94,13 @@ export const media = {
       attribution: "Gravity",
       video: "/stories/gravity.mp4",
       image: "/stories/gravity.webp",
+    },
+    {
+      verified: true,
+      category: "Student story",
+      attribution: "Eric Lewis",
+      video: "/stories/eric-lewis.mp4",
+      image: "/stories/eric-lewis.webp",
     },
   ] as StudentStory[],
 };
