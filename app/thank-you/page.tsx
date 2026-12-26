@@ -20,8 +20,8 @@ export default function Thanks() {
           <Video />
           <h2>A note from Abel</h2>
           <p>
-            “My goal isn’t to make you dependent on me. My goal is to help you develop the skills to no longer
-            need me.”
+            “My goal isn’t to give you trades to follow. It’s to help you become the trader who no longer needs
+            someone to follow.”
           </p>
         </div>
       )}

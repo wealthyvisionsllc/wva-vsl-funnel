@@ -244,24 +244,24 @@ export const founder = {
   title: "I Know What It Feels Like to Want More for Your Family.",
   chapters: [
     [
-      "The warehouse",
-      "I was a father working in a warehouse, struggling to make ends meet. I wanted to give my family more, and that urgency followed me into trading.",
+      "It Started in a Warehouse",
+      "Before trading, I was a father working in a warehouse, struggling to make ends meet. I knew I wanted more for my family, but I didn't know how to get there. That's when I discovered trading.",
     ],
     [
-      "Learning restraint",
-      "I took on too much leverage. When a trade went against me, I struggled to stay disciplined. I had to learn to define my risk, wait for confirmation and review my decisions honestly.",
+      "The Hard Lessons Along the Way",
+      "Trading wasn't the breakthrough I initially thought it would be. I struggled with overleveraging, emotional decisions and inconsistency. It wasn't until I stopped chasing money and started developing discipline, structure and self-control that things began to change.",
     ],
     [
-      "From trader to educator",
-      "That structure became part of my work as a full-time trader. Since 2019, I’ve taught thousands of traders internationally, in trading sessions and on stages around the world.",
+      "From Struggling Trader to Global Educator",
+      "In 2019, I stepped into the world of trading education. Since then, I've had the privilege of educating tens of thousands of traders internationally, speaking on stages around the world and helping others navigate the same challenges I once faced.",
     ],
     [
-      "Why I built WVA",
-      "My faith and my family shape the way I teach. I want you to be able to explain your plan, take responsibility for your choices and make decisions without me in the room.",
+      "Why I Built Wealthy Visions Academy",
+      "I built WVA to give traders the structure, guidance and accountability I wish I had when I started. Rooted in my faith in God, our mission goes beyond the charts. It's about developing disciplined traders who practice stewardship, take responsibility for their decisions and build the skills to stand on their own.",
     ],
   ],
   quote:
-    "My goal isn't to make you dependent on me. My goal is to help you develop the skills to no longer need me.",
+    "My goal isn't to give you trades to follow. It's to help you become the trader who no longer needs someone to follow.",
 };
 
 export const faith = {
