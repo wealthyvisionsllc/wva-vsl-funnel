@@ -8,7 +8,7 @@ export default function Apply() {
     <Subpage
       eyebrow="VIP group mentorship"
       title="Apply for your free strategy call."
-      intro="Tell us about your experience, challenges and goals so we can recommend your next step."
+      intro="Answer a few questions about your trading journey so we can recommend your next step."
     >
       <ApplicationForm />
     </Subpage>

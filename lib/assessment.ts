@@ -1,22 +1,23 @@
 import { z } from "zod";
 
 export const questions = {
-  experience: ["Just starting", "Under 6 months", "6–12 months", "1–3 years", "Over 3 years"],
-  market: ["Futures", "Forex", "Both Futures and Forex", "Other"],
-  coached: ["Yes", "No"],
+  experience: ["Less than 6 months", "6 months - 1 year", "1 - 3 years", "3 - 5 years", "5+ years"],
+  challenge: [
+    "Lack of a proven strategy",
+    "Emotional/psychological discipline",
+    "Risk management",
+    "Consistency in execution",
+    "Not enough capital",
+    "Time management",
+    "Understanding market structure",
+  ],
+  commitment: ["Yes, I'm 100% committed", "I'm interested but still exploring", "I'm not sure yet"],
+  time: ["Less than 1 hour", "1 - 2 hours", "2 - 4 hours", "4 - 6 hours", "Full-time (6+ hours)"],
+  income: ["Under $2,000", "$2,000 - $5,000", "$5,000 - $10,000", "$10,000 - $20,000", "$20,000+"],
   investment: [
-    "Yes, I can invest at least $1,000 upfront if this is a fit",
-    "No, I cannot invest $1,000 at this time",
-  ],
-  timeline: ["Immediately", "Within the next 30 days", "Later than 30 days", "I am just exploring"],
-  hours: ["Less than 5 hours per week", "5–10 hours per week", "More than 10 hours per week"],
-  coachable: [
-    "Yes, I will follow a structured process and receive feedback",
-    "No, I am not willing to follow a structured process",
-  ],
-  intent: [
-    "I want education and a structured trading process",
-    "I am looking for guaranteed profits, signals, or someone to trade for me",
+    "Yes, I'm ready to invest in my future",
+    "I need to know more before committing",
+    "Not at this time",
   ],
 } as const;
 
@@ -27,36 +28,23 @@ const text = z
   .min(2)
   .max(100)
   .regex(/^[^\r\n<>]+$/);
-export const trading = z
-  .object({
-    experience: z.enum(questions.experience),
-    market: z.enum(questions.market),
-    otherMarket: z.string().trim().max(100).optional(),
-  })
-  .refine((d) => d.market !== "Other" || !!d.otherMarket?.trim(), {
-    path: ["otherMarket"],
-    message: "Tell us your primary market.",
-  });
 
-export const background = z
-  .object({
-    challenges: paragraph,
-    coached: z.enum(questions.coached),
-    coachingHistory: z.string().trim().max(800).optional(),
-  })
-  .refine((d) => d.coached !== "Yes" || !!d.coachingHistory?.trim(), {
-    path: ["coachingHistory"],
-    message: "Please describe your previous mentorship.",
-  });
-
-export const goals = z.object({
-  goals: paragraph,
-  investment: z.enum(questions.investment),
-  timeline: z.enum(questions.timeline),
-  hours: z.enum(questions.hours),
-  coachable: z.enum(questions.coachable),
-  intent: z.enum(questions.intent),
+export const trading = z.object({
+  experience: z.enum(questions.experience),
+  challenge: z.enum(questions.challenge),
 });
+
+export const background = z.object({
+  commitment: z.enum(questions.commitment),
+  goals: paragraph,
+  time: z.enum(questions.time),
+});
+
+export const readiness = z.object({
+  income: z.enum(questions.income),
+  investment: z.enum(questions.investment),
+});
+
 export const contact = z.object({
   name: text.refine((name) => /\S+\s+\S+/.test(name), "Enter your first and last name."),
   email: z.string().trim().max(254).pipe(z.email("Check your email address.")),
@@ -69,9 +57,10 @@ export const contact = z.object({
   consent: z.literal(true),
   marketing: z.boolean(),
 });
+
 export const assessment = trading
   .and(background)
-  .and(goals)
+  .and(readiness)
   .and(contact)
   .and(
     z.object({
@@ -89,13 +78,7 @@ export const assessment = trading
 export type Application = z.infer<typeof assessment>;
 export type Answers = Partial<Record<keyof Application, string | boolean>>;
 
-// Beginners may qualify. Experience is recorded, but it is not a booking requirement.
+// Matches the Fillout form: unqualified only if income is under $2,000 or they cannot invest now.
 export function qualifies(data: Application) {
-  return (
-    data.investment === questions.investment[0] &&
-    (data.timeline === questions.timeline[0] || data.timeline === questions.timeline[1]) &&
-    data.hours !== questions.hours[0] &&
-    data.coachable === questions.coachable[0] &&
-    data.intent === questions.intent[0]
-  );
+  return data.income !== questions.income[0] && data.investment !== questions.investment[2];
 }

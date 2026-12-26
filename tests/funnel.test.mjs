@@ -7,15 +7,12 @@ import { bookingAllowed, issueBooking } from "../lib/booking.ts";
 
 const input = {
   experience: questions.experience[2],
-  market: "Forex",
-  challenges: "Keeping to my risk limit.",
-  coached: "No",
+  challenge: questions.challenge[3],
+  commitment: questions.commitment[0],
   goals: "Journal every decision.",
+  time: questions.time[2],
+  income: questions.income[2],
   investment: questions.investment[0],
-  timeline: questions.timeline[0],
-  hours: questions.hours[1],
-  coachable: questions.coachable[0],
-  intent: questions.intent[0],
   name: "Test Applicant",
   phone: "+1 (202) 555-0111",
   email: "test@example.invalid",
@@ -28,43 +25,30 @@ const input = {
 
 test("server decides eligibility, even when the client submits a qualification flag", () => {
   assert.ok(qualifies(assessment.parse(input)));
-  assert.ok(qualifies(assessment.parse({ ...input, experience: "Just starting" })));
-  for (const changes of [
-    { investment: questions.investment[1] },
-    { timeline: questions.timeline[2] },
-    { hours: questions.hours[0] },
-    { coachable: questions.coachable[1] },
-    { intent: questions.intent[1] },
-  ]) {
+  assert.ok(qualifies(assessment.parse({ ...input, experience: questions.experience[0] })));
+  assert.ok(qualifies(assessment.parse({ ...input, investment: questions.investment[1] })));
+  assert.ok(qualifies(assessment.parse({ ...input, commitment: questions.commitment[2] })));
+  for (const changes of [{ investment: questions.investment[2] }, { income: questions.income[0] }]) {
     const applicant = assessment.parse({ ...input, ...changes, qualified: true });
     assert.equal(qualifies(applicant), false);
     assert.equal("qualified" in applicant, false);
   }
 });
 
-test("required fields, conditional answers, consent and spam checks", () => {
+test("required fields, consent and spam checks", () => {
   for (const change of [
     { consent: false },
     { website: "spam" },
     { phone: "123" },
     { name: "Only" },
     { email: "wrong" },
-    { market: "Other" },
-    { coached: "Yes" },
+    { income: "other" },
     { investment: "other" },
+    { challenge: "other" },
     { goals: " " },
     { utm: { other: "no" } },
   ])
     assert.equal(assessment.safeParse({ ...input, ...change }).success, false);
-  assert.ok(
-    assessment.safeParse({
-      ...input,
-      market: "Other",
-      otherMarket: "Options",
-      coached: "Yes",
-      coachingHistory: "A course",
-    }).success,
-  );
 });
 
 function providers(t) {

@@ -5,7 +5,7 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react";
-import { type Answers, background, contact, goals, questions, trading } from "@/lib/assessment";
+import { type Answers, background, contact, questions, readiness, trading } from "@/lib/assessment";
 import { funnel } from "@/lib/site";
 import { attributed, campaign, track } from "./tracking";
 
@@ -21,8 +21,8 @@ declare global {
 
 const steps = [
   { title: "Your trading experience", schema: trading },
-  { title: "Where are you getting stuck?", schema: background },
-  { title: "Your next six months", schema: goals },
+  { title: "Your commitment and goals", schema: background },
+  { title: "Investment readiness", schema: readiness },
   { title: "How can we reach you?", schema: contact },
 ];
 
@@ -70,8 +70,6 @@ export default function ApplicationForm() {
     setAnswers((old) => ({
       ...old,
       [key]: value,
-      ...(key === "market" ? { otherMarket: "" } : {}),
-      ...(key === "coached" ? { coachingHistory: "" } : {}),
     }));
     setError("");
   }
@@ -101,14 +99,14 @@ export default function ApplicationForm() {
       </label>
     );
   }
-  function input(key: "email" | "phone" | "name" | "otherMarket", label: string, type = "text") {
+  function input(key: "email" | "phone" | "name", label: string, type = "text") {
     return (
       <label>
         {label}
         <input
           type={type}
           name={key}
-          autoComplete={key === "phone" ? "tel" : key === "otherMarket" ? "off" : key}
+          autoComplete={key === "phone" ? "tel" : key}
           required
           maxLength={key === "email" ? 254 : key === "phone" ? 28 : 100}
           value={String(answers[key] || "")}
@@ -117,15 +115,15 @@ export default function ApplicationForm() {
       </label>
     );
   }
-  function paragraph(key: "challenges" | "goals" | "coachingHistory", label: string, hint: string) {
+  function paragraph(key: "goals", label: string, hint: string) {
     return (
       <label>
         {label}
         <textarea
           name={key}
           required
-          minLength={key === "coachingHistory" ? 1 : 10}
-          maxLength={key === "coachingHistory" ? 800 : 1200}
+          minLength={10}
+          maxLength={1200}
           placeholder={hint}
           value={String(answers[key] || "")}
           onChange={(e) => change(key, e.target.value)}
@@ -198,38 +196,30 @@ export default function ApplicationForm() {
         {step === 0 && (
           <>
             {select("experience", "How long have you been trading?")}
-            {select("market", "What’s your primary trading market?")}
-            {answers.market === "Other" && input("otherMarket", "Which market do you trade?")}
+            {select("challenge", "What is your biggest challenge in trading right now?")}
           </>
         )}
         {step === 1 && (
           <>
+            {select("commitment", "Are you serious about becoming a profitable trader?")}
             {paragraph(
-              "challenges",
-              "What’s your biggest trading challenge right now?",
-              "Think about your last difficult trading session.",
+              "goals",
+              "What do you hope to gain from working with Abel and the Wealthy Visions team?",
+              "Share the outcome you want from this next step.",
             )}
-            {select("coached", "Have you worked with a trading mentor before?")}
-            {answers.coached === "Yes" &&
-              paragraph(
-                "coachingHistory",
-                "What was that experience like?",
-                "What helped? What was missing?",
-              )}
+            {select("time", "How much time per day can you dedicate to trading?")}
           </>
         )}
         {step === 2 && (
           <>
-            {paragraph(
-              "goals",
-              "What would you like to improve over the next six months?",
-              "Describe a skill or habit you’d like to develop.",
-            )}
-            {select("investment", "If this is a fit, can you invest at least $1,000 upfront?")}
-            {select("timeline", "If the program is a fit, when could you start?")}
-            {select("hours", "How many hours per week can you commit?")}
-            {select("coachable", "Are you willing to follow a structured process and receive feedback?")}
-            {select("intent", "What are you looking for?")}
+            {select("income", "What is your current monthly income?")}
+            <p className="text-sm">
+              We ask this to make sure you have trading capital, or can afford to pay for funded accounts.
+            </p>
+            {select("investment", "Are you ready and able to invest in yourself to become a profitable trader?")}
+            <p className="text-sm">
+              Joining the Wealthy Visions Ecosystem requires an investment in yourself and your trading future.
+            </p>
             <p className="text-sm">
               The call is free. The six-month mentorship is $2,499 paid in full, or $1,000 upfront followed by
               three monthly payments of $500. There is no guaranteed financial outcome.

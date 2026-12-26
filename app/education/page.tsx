@@ -15,7 +15,7 @@ export default function Education() {
         <h2>Keep building, at your own pace.</h2>
         <p>
           You can start with the free WVA trading course, then bring your questions to the community. When
-          your timing, commitment or investment readiness changes, you’re welcome to apply again.
+          your income or investment readiness changes, you’re welcome to apply again.
         </p>
         <div className="offer-actions">
           <CTA source="education-course" href={funnel.course}>

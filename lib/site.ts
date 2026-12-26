@@ -285,6 +285,6 @@ export const faq = [
   ],
   [
     "What happens after I apply?",
-    "If you can invest at least $1,000 upfront, start within 30 days, commit at least 5 hours a week and follow a structured process, you’ll be invited to choose a call time. Otherwise we’ll offer free access to the WVA trading course and community. Applying does not enroll you or guarantee admission.",
+    "If your monthly income is at least $2,000 and you are ready to invest in your trading development, you’ll be invited to choose a call time. Otherwise we’ll offer free access to the WVA trading course and community. Applying does not enroll you or guarantee admission.",
   ],
 ];
