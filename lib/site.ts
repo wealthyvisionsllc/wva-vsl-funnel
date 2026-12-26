@@ -1,0 +1,294 @@
+// Public content only. Keep webhook and verification secrets in .env.local.
+export type StudentStory = {
+  verified: true;
+  category: string;
+  attribution: string;
+  quote?: string;
+  video?: string;
+  captions?: string;
+  image?: string;
+  alt?: string;
+};
+
+export const brand = {
+  name: "Wealthy Visions Academy",
+  logo: { mark: "/wva-mark.png", wordmark: "/wva-wordmark.png" },
+  emerald: "#36eca1",
+  background: "#060908",
+  founder: "Abel Melendez",
+  title: "Futures & Forex Trading Mentorship",
+  description:
+    "Develop your own trading playbook with Abel Melendez and Wealthy Visions Academy. Explore six months of faith-centered Futures and Forex group coaching.",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  socials: [] as { name: string; url: string }[],
+};
+
+export const funnel = {
+  apply: "/apply",
+  book: "/book",
+  education: "/education",
+  thanks: "/thank-you",
+  community: "https://whop.com/wealthy-visions-academy/free-community1/",
+  calendar: process.env.NEXT_PUBLIC_CALENDAR_URL || "",
+  analytics: process.env.NEXT_PUBLIC_GA_ID || "",
+  pixel: process.env.NEXT_PUBLIC_META_PIXEL_ID || "",
+  turnstile: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
+  cta: "Apply For Your Free Strategy Call",
+  mentorshipCta: "Apply For Mentorship",
+};
+
+export const media = {
+  poster: "/film.webp",
+  vsl: "/intro.mp4", // Hosted MP4, YouTube, or Vimeo URL
+  captions: "",
+  thankYouVideo: "",
+  portrait: "/abel-melendez.webp",
+  gallery: [
+    { label: "Abel Melendez in a denim jacket at the park", src: "/abel-park.webp", position: "50% 19%" },
+    { label: "Abel on a rooftop overlooking the skyline at sunset", src: "/abel-skyline.webp", position: "center" },
+    { label: "Wall Street portrait of Abel with trading charts", src: "/abel-wall-street.webp", position: "50% 22%" },
+  ],
+  dashboard: "",
+  stories: [] as StudentStory[],
+};
+
+export const hero = {
+  pre: "For traders who are tired of starting over",
+  title: "You've Learned How to Trade.",
+  accent: "Now It's Time to Learn How to Become a Trader.",
+  subtitle:
+    "Discover the structured, faith-centered trading framework designed to help you eliminate guesswork, master your execution and build the skills necessary to become an independent trader.",
+  note: "For serious traders who are ready to commit to their development.",
+  trust: [
+    "Trading educator since 2019",
+    "Thousands of traders educated",
+    "Structured trading methodology",
+    "Faith-centered community",
+  ],
+};
+
+export const pain = {
+  title: "You're Not Starting From Zero. So Why Does It Still Feel Like You Are?",
+  points: [
+    "You understand the charts, but struggle to execute consistently.",
+    "You have winning days followed by emotional losing days.",
+    "You keep changing strategies instead of mastering one.",
+    "You've spent money on courses and evaluations without building a repeatable process.",
+    "You know what to do, but struggle to actually do it.",
+    "You're tired of depending on other traders for direction.",
+  ],
+  close: "More information isn't always the answer. Sometimes, what's missing is structure.",
+};
+
+export const skills = {
+  title: "The Three Skills Every Independent Trader Must Develop",
+  items: [
+    [
+      "Technical Mastery",
+      "Learn how to understand market conditions, identify opportunities and execute through a structured, rule-based trading system.",
+    ],
+    [
+      "Psychological Discipline",
+      "Develop the emotional control, patience and self-awareness necessary to follow your trading plan under pressure.",
+    ],
+    [
+      "Risk Management",
+      "Learn to protect your capital, manage exposure and prioritize long-term development over short-term gratification.",
+    ],
+  ],
+  close:
+    "Most traders spend years developing one of these skills while neglecting the other two. Our approach focuses on developing all three.",
+};
+
+export const method = {
+  title: "One Framework. Three Steps. No Guesswork.",
+  steps: [
+    [
+      "Identify",
+      "Identify key areas of liquidity, market context and conditions that may create a trading opportunity.",
+      "Price sweeps below a prior low. Mark the area and wait.",
+    ],
+    [
+      "Confirm",
+      "Wait for a meaningful shift in price delivery that confirms the conditions for a potential setup.",
+      "Price closes above the prior swing. Now evaluate the setup against your rules.",
+    ],
+    [
+      "Execute",
+      "Execute using predefined entry criteria, risk parameters and trade management rules.",
+      "Map a potential entry and invalidation level. Skip the trade if the risk exceeds your limit.",
+    ],
+  ],
+  close: "Liquidity First. Shift Second. Entry Last.",
+  warning: "A liquidity sweep alone is not a trade signal.",
+};
+
+export const journey = {
+  title: "From Dependent Trader to Independent Decision-Maker",
+  intro:
+    "Six months of guided practice. The goal is to make your own decisions without waiting for an educator or a signal.",
+  months: [
+    [
+      "Define",
+      "Establish your trading model, goals and rules.",
+      "Write down the conditions that need to be present before you consider a trade.",
+      "A written trading plan",
+    ],
+    [
+      "Execute",
+      "Develop repeatable execution habits.",
+      "Rehearse your setup in simulation. Practice walking away when one condition is missing.",
+      "A pre-trade checklist",
+    ],
+    [
+      "Validate",
+      "Backtest, journal and evaluate your performance.",
+      "Review historical setups and log the difference between following a rule and getting a favorable outcome.",
+      "A reviewable trade journal",
+    ],
+    [
+      "Optimize",
+      "Identify weaknesses and refine your process.",
+      "Use your journal to spot one recurring mistake. Test a single change before adopting it.",
+      "A targeted practice plan",
+    ],
+    [
+      "Scale",
+      "Develop a responsible, risk-based scaling plan.",
+      "Define when to reduce exposure, pause or reassess. Increasing size is never required.",
+      "Personal exposure limits",
+    ],
+    [
+      "Become Independent",
+      "Build confidence in your own decision-making.",
+      "Run your own preparation, execution and weekly review. Know what to do when a setup fails.",
+      "An independent trading playbook",
+    ],
+  ],
+};
+
+export const program = {
+  title: "Everything You Need to Develop as a Trader. In One Place.",
+  benefits: [
+    "Complete WVA trading curriculum",
+    "Six months of structured group coaching",
+    "One year of live trade room access",
+    "Private mentorship community",
+    "Access to three experienced educators",
+    "Trade reviews and feedback",
+    "Trading psychology and accountability",
+    "Backtesting and journaling systems",
+    "Private workshops and coaching calls",
+    "Session recordings and replays",
+    "Personalized trading playbook development",
+  ],
+  storiesTitle: "Real Traders. Real Growth. Real Transformations.",
+  disclaimer:
+    "Individual experiences and trading results vary. Trading involves substantial risk of loss. Past performance does not guarantee future results.",
+};
+
+export const founder = {
+  title: "I Know What It Feels Like to Want More for Your Family.",
+  chapters: [
+    [
+      "The warehouse",
+      "I was a father working in a warehouse, struggling to make ends meet. I wanted to give my family more, and that urgency followed me into trading.",
+    ],
+    [
+      "Learning restraint",
+      "I took on too much leverage. When a trade went against me, I struggled to stay disciplined. I had to learn to define my risk, wait for confirmation and review my decisions honestly.",
+    ],
+    [
+      "From trader to educator",
+      "That structure became part of my work as a full-time trader. Since 2019, I’ve taught thousands of traders internationally, in trading sessions and on stages around the world.",
+    ],
+    [
+      "Why I built WVA",
+      "My faith and my family shape the way I teach. I want you to be able to explain your plan, take responsibility for your choices and make decisions without me in the room.",
+    ],
+  ],
+  quote:
+    "My goal isn't to make you dependent on me. My goal is to help you develop the skills to no longer need me.",
+};
+
+export const faith = {
+  title: "Build the Trader. Not Just the Trading Account.",
+  verse: "He that is faithful in that which is least is faithful also in much…",
+  reference: "Luke 16:10 · KJV",
+  text: "At WVA, Christian stewardship starts with the small decisions: waiting patiently, honoring a risk limit and having the humility to admit when you’re wrong. Money is a tool, not your identity. Developing discipline and taking responsibility matter as much as developing a strategy. Faith is not a promise of financial success.",
+};
+
+export const fit = {
+  title: "We're Not Looking to Work With Everyone.",
+  yes: [
+    "You're serious about developing as a trader.",
+    "You're willing to receive feedback and accountability.",
+    "You value structure, discipline and education.",
+    "You're willing to put in the work.",
+    "You want to become an independent trader.",
+  ],
+  no: [
+    "You're looking for guaranteed profits.",
+    "You want to get rich overnight.",
+    "You're unwilling to follow risk management rules.",
+    "You want someone else to make every trading decision for you.",
+    "You're unwilling to take responsibility for your development.",
+  ],
+};
+
+export const nextStep = {
+  title: "Your Next Step Starts Here.",
+  steps: [
+    "Complete a short trading assessment.",
+    "Schedule a free strategy call with our team.",
+    "Determine whether the mentorship is the right fit.",
+  ],
+  details:
+    "We'll discuss your current challenges, trading experience and goals to determine whether our coaching program aligns with your needs.",
+  final: "How Much Longer Are You Willing to Repeat the Same Cycle?",
+  close:
+    "You don't need another year of jumping between strategies, trading emotionally and wondering what's missing. Take the next step toward developing a structured approach to your trading.",
+};
+
+export const faq = [
+  [
+    "What is Wealthy Visions Academy?",
+    "WVA is a faith-centered Futures and Forex trading education company founded by Abel Melendez. Our VIP group mentorship focuses on technical mastery, psychological discipline and risk management.",
+  ],
+  [
+    "Do I need trading experience?",
+    "The program is designed for traders who know the basics but struggle to execute consistently. If you’re brand new, we recommend starting with our free community.",
+  ],
+  [
+    "What markets do you teach?",
+    "We teach Futures and Forex, using the ICE Method to study liquidity, confirmation and rule-based execution.",
+  ],
+  [
+    "How long is the mentorship?",
+    "The group coaching program lasts six months. It also includes one year of access to the live trade room.",
+  ],
+  [
+    "Will I receive direct coaching and feedback?",
+    "Yes. Three educators support group coaching, trade reviews and workshops. This is a group program, not unlimited private one-on-one coaching.",
+  ],
+  [
+    "Is this a signal service?",
+    "No. You’ll practice evaluating setups and managing your own risk. The goal is to make your own decisions, not copy trades.",
+  ],
+  [
+    "Do you guarantee trading results?",
+    "No. Trading involves substantial risk. You may lose more than your initial investment. We cannot promise profitability, funding or evaluation results.",
+  ],
+  [
+    "What if I have already purchased other trading courses?",
+    "Bring what you’ve learned. We’ll look at where your process breaks down and whether structured practice and feedback could help.",
+  ],
+  [
+    "Is the strategy call free?",
+    "Yes. There is no cost or obligation to enroll. The six-month mentorship is a paid program, and our team can explain the investment on the call.",
+  ],
+  [
+    "What happens after I apply?",
+    "Based on your answers, you’ll be invited to choose a call time or directed to free education first. Applying does not enroll you or guarantee admission.",
+  ],
+];
