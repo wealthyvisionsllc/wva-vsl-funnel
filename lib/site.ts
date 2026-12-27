@@ -30,6 +30,8 @@ export const funnel = {
   thanks: "/thank-you",
   community: "https://whop.com/wealthy-visions-academy/free-community1/",
   course: "https://whop.com/wealthy-visions-trading/wealthy-visions-academy/",
+  courseName: "WVA Basics Trading Course",
+  coursePrice: "$49",
   calendar: process.env.NEXT_PUBLIC_CALENDAR_URL || "",
   analytics: process.env.NEXT_PUBLIC_GA_ID || "",
   pixel: process.env.NEXT_PUBLIC_META_PIXEL_ID || "",
@@ -344,6 +346,6 @@ export const faq = [
   ],
   [
     "What happens after I apply?",
-    "If your monthly income is at least $2,000 and you are ready to invest in your trading development, you’ll be invited to choose a call time. Otherwise we’ll offer free access to the WVA trading course and community. Applying does not enroll you or guarantee admission.",
+    "If a strategy call is the right next step, you’ll be invited to choose a time. If a call is not the next step, we’ll confirm that we received your application and show you the WVA Basics Trading Course. Applying does not enroll you or guarantee admission.",
   ],
 ];

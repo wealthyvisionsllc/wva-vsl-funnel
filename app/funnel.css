@@ -189,6 +189,29 @@ progress::-webkit-progress-value {
 .legal p + p {
   margin-top: 14px;
 }
+.follow .eyebrow {
+  margin-bottom: 10px;
+}
+.offer-price {
+  margin: 22px 0 8px;
+  font-size: clamp(32px, 4vw, 42px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  color: var(--mint);
+}
+.offer-price span {
+  margin-left: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.follow .list {
+  margin-top: 22px;
+}
+.follow .fine {
+  color: var(--muted);
+}
 .subpage .player {
   margin-top: 32px;
   max-width: 680px;
