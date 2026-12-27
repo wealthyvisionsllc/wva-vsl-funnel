@@ -39,9 +39,10 @@ export const funnel = {
 };
 
 export const media = {
-  poster: "/film.webp",
-  vsl: "/intro.mp4", // Hosted MP4, YouTube, or Vimeo URL
+  poster: "/vsl-poster.webp",
+  vsl: "https://youtu.be/cSA4ODVGtjA", // Hosted MP4, YouTube, or Vimeo URL
   captions: "",
+  duration: "15:01",
   thankYouVideo: "",
   portrait: "/abel-park.webp",
   dashboard: "",

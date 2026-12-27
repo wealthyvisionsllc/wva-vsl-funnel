@@ -12,7 +12,8 @@ function embedUrl(source: string) {
   const url = new URL(source);
   const id = url.pathname.split("/").filter(Boolean).pop();
   if (["www.youtube.com", "youtube.com", "youtu.be", "www.youtube-nocookie.com"].includes(url.hostname)) {
-    return `https://www.youtube-nocookie.com/embed/${url.searchParams.get("v") || id}?autoplay=1&playsinline=1&enablejsapi=1`;
+    const origin = typeof window !== "undefined" ? `&origin=${encodeURIComponent(window.location.origin)}` : "";
+    return `https://www.youtube-nocookie.com/embed/${url.searchParams.get("v") || id}?autoplay=1&playsinline=1&enablejsapi=1&rel=0${origin}`;
   }
   if (["vimeo.com", "player.vimeo.com"].includes(url.hostname)) {
     return `https://player.vimeo.com/video/${id}?autoplay=1&dnt=1`;
@@ -91,7 +92,7 @@ export function Player({ source = media.vsl, personal = false }: { source?: stri
             <AudioLines size={18} />
             {label}
           </span>
-          {source === "/intro.mp4" && <span className="duration">0:30</span>}
+          {!personal && media.duration && <span className="duration">{media.duration}</span>}
         </button>
       ) : embed ? (
         <iframe
