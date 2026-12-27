@@ -29,7 +29,7 @@ export const funnel = {
   education: "/education",
   thanks: "/thank-you",
   community: "https://whop.com/wealthy-visions-academy/free-community1/",
-  course: "https://whop.com/wealthy-visions-trading/wealthy-visions-academy/",
+  course: "https://whop.com/checkout/plan_O1f89sOLNYUld",
   courseName: "WVA Basics Trading Course",
   coursePrice: "$49",
   calendar: process.env.NEXT_PUBLIC_CALENDAR_URL || "",
