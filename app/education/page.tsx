@@ -18,13 +18,13 @@ export default function Education() {
     <Subpage
       eyebrow="Application received"
       title="Your Application Has Been Received."
-      intro="Thank you for applying to Wealthy Visions Academy. Your application is in, and you can start building a stronger trading process today."
+      intro="Thank you for applying to Wealthy Visions Academy. Your application is in. Group coaching mentorship isn’t a good fit for you right now, and the WVA Basics Trading Course is a great option to keep building your process today."
     >
       <div className="panel follow">
         <p className="eyebrow">Recommended next step</p>
         <h2>{`Get the ${funnel.courseName} for ${funnel.coursePrice}.`}</h2>
         <p>
-          You already took the time to apply. Keep that momentum going with the course that teaches
+          You already took the time to apply. This course is a great option for you: it teaches
           liquidity, market structure and rule-based execution, so you can stop guessing and start
           following a plan.
         </p>
@@ -39,9 +39,8 @@ export default function Education() {
             </li>
           ))}
         </ul>
-        <p>
-          One payment. Instant access. Lifetime updates. Grab the course now and keep developing with a
-          clear framework instead of waiting.
+        <p className="offer-note">
+          Lifetime access and future updates. Start today with a clear framework instead of waiting.
         </p>
         <CTA source="education-course" href={funnel.course}>
           Get Instant Access for {funnel.coursePrice}

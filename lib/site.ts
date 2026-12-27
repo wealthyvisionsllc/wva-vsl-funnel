@@ -346,6 +346,6 @@ export const faq = [
   ],
   [
     "What happens after I apply?",
-    "If a strategy call is the right next step, you’ll be invited to choose a time. If a call is not the next step, we’ll confirm that we received your application and show you the WVA Basics Trading Course. Applying does not enroll you or guarantee admission.",
+    "If a strategy call is the right next step, you’ll be invited to choose a time. If group coaching mentorship is not a good fit right now, we’ll confirm that we received your application and show you the WVA Basics Trading Course as a great option. Applying does not enroll you or guarantee admission.",
   ],
 ];
