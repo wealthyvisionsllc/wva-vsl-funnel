@@ -206,9 +206,17 @@ progress::-webkit-progress-value {
   letter-spacing: 0;
   color: var(--muted);
 }
+.follow .offer-includes {
+  margin: 22px auto 0;
+  color: var(--mint);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 .follow .list {
   width: min(100%, 460px);
-  margin: 22px auto 0;
+  margin: 14px auto 0;
   gap: 12px;
   text-align: left;
 }

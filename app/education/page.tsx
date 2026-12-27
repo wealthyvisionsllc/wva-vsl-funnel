@@ -5,12 +5,11 @@ import { funnel } from "@/lib/site";
 
 export const metadata = { title: "Application Received", robots: { index: false } };
 
-const lessons = [
-  "How liquidity, market structure and inducement actually move price",
-  "How to read fair value gaps and filter weaker setups",
-  "How to place stops, targets and trade management with a plan",
-  "How to align timeframes before you enter",
-  "How to build the discipline to follow your rules under pressure",
+const included = [
+  "The full WVA Basics Trading Course, yours for life",
+  "Access to the WVA Discord community",
+  "Video modules, workbook and course resources",
+  "Future updates included with your one-time payment",
 ];
 
 export default function Education() {
@@ -22,28 +21,29 @@ export default function Education() {
     >
       <div className="panel follow">
         <p className="eyebrow">Recommended next step</p>
-        <h2>{`Get the ${funnel.courseName} for ${funnel.coursePrice}.`}</h2>
+        <h2>{`Get the full course for ${funnel.coursePrice}. Keep it for life.`}</h2>
         <p>
-          You already took the time to apply. This course is a great option for you: it teaches
-          liquidity, market structure and rule-based execution, so you can stop guessing and start
-          following a plan.
+          One payment gets you the complete Basics Trading Course, Discord access and the resources to
+          study liquidity, structure and execution on your own schedule.
         </p>
         <p className="offer-price">
           {funnel.coursePrice} <span>one-time</span>
         </p>
+        <p className="offer-includes">What’s included</p>
         <ul className="list">
-          {lessons.map((lesson) => (
-            <li key={lesson}>
+          {included.map((item) => (
+            <li key={item}>
               <Check />
-              {lesson}
+              {item}
             </li>
           ))}
         </ul>
         <p className="offer-note">
-          Lifetime access and future updates. Start today with a clear framework instead of waiting.
+          Buy once. Keep the full course for life. Start today with the community and resources already
+          included.
         </p>
         <CTA source="education-course" href={funnel.course}>
-          Get Instant Access for {funnel.coursePrice}
+          Get Lifetime Access for {funnel.coursePrice}
         </CTA>
         <p className="fine">
           One-time payment. Instant access through Whop. Trading involves substantial risk of loss.

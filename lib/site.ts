@@ -346,6 +346,6 @@ export const faq = [
   ],
   [
     "What happens after I apply?",
-    "If a strategy call is the right next step, you’ll be invited to choose a time. If group coaching mentorship is not a good fit right now, we’ll confirm that we received your application and show you the WVA Basics Trading Course as a great option. Applying does not enroll you or guarantee admission.",
+    "If a strategy call is the right next step, you’ll be invited to choose a time. If group coaching mentorship is not a good fit right now, we’ll confirm that we received your application and show you the WVA Basics Trading Course: the full course for life, Discord access and course resources for a one-time $49 payment. Applying does not enroll you or guarantee admission.",
   ],
 ];
