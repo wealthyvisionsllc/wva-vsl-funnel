@@ -93,13 +93,14 @@ async function subscribe(lead: Lead) {
   );
   const { contact } = await sync.json();
   if (!contact?.id) throw new Error("Missing ActiveCampaign contact");
-  const { addToFunnelList } = await import("./activecampaign");
+  const { addToFunnelList, marketingTagBlocked } = await import("./activecampaign");
   await addToFunnelList(String(contact.id));
   if (lead.qualified) return;
   const tag = process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID;
   const automation = process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID;
-  if (tag) await post(`${api}/contactTags`, { contactTag: { contact: contact.id, tag } }, headers);
-  if (automation) {
+  const blocked = tag ? await marketingTagBlocked(String(contact.id), tag, "Unqualified lead") : false;
+  if (tag && !blocked) await post(`${api}/contactTags`, { contactTag: { contact: contact.id, tag } }, headers);
+  if (automation && !blocked) {
     await post(
       `${api}/contactAutomations`,
       { contactAutomation: { contact: contact.id, automation } },
