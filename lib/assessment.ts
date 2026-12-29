@@ -36,6 +36,12 @@ const text = z
   .max(100)
   .regex(/^[^\r\n<>]+$/);
 
+export const identity = z.object({
+  firstName: text,
+  email: z.string().trim().max(254).pipe(z.email("Check your email address.")),
+  followUp: z.literal(true),
+});
+
 export const trading = z.object({
   experience: z.enum(questions.experience),
   challenge: z.enum(questions.challenge),
@@ -53,8 +59,7 @@ export const readiness = z.object({
 });
 
 export const contact = z.object({
-  name: text.refine((name) => /\S+\s+\S+/.test(name), "Enter your first and last name."),
-  email: z.string().trim().max(254).pipe(z.email("Check your email address.")),
+  lastName: text,
   phone: z
     .string()
     .trim()
@@ -65,12 +70,14 @@ export const contact = z.object({
   marketing: z.boolean(),
 });
 
-export const assessment = trading
+export const assessment = identity
+  .and(trading)
   .and(background)
   .and(readiness)
   .and(contact)
   .and(
     z.object({
+      name: z.string().trim().max(201).optional(),
       website: z.literal(""),
       utm: z.partialRecord(
         z.enum(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id"]),
@@ -81,9 +88,13 @@ export const assessment = trading
       ),
       token: z.string().max(2048),
     }),
-  );
+  )
+  .transform((data) => ({
+    ...data,
+    name: `${data.firstName} ${data.lastName}`.trim(),
+  }));
 export type Application = z.infer<typeof assessment>;
-export type Answers = Partial<Record<keyof Application, string | boolean>>;
+export type Answers = Partial<Record<keyof Application | "followUp", string | boolean>>;
 
 // Matches the Fillout form: unqualified only if income is under $2,000 or they cannot invest now.
 export function qualifies(data: Application) {

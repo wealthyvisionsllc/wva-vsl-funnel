@@ -6,12 +6,16 @@ import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { funnel } from "@/lib/site";
 
-const marketingEnabled = !!(funnel.analytics || funnel.pixel);
+const marketingEnabled = !!(funnel.analytics || funnel.pixel || funnel.acTracking);
 const campaignKey = "wva:campaign";
+const firstTouchKey = "wva:first-touch";
+const landingKey = "wva:landing";
 const consentKey = "wva:analytics";
+const identityKey = "wva_contact";
 let current: Record<string, string> = {};
 let running = false;
 let lastPage = "";
+let acReady = false;
 type Pixel = ((...args: unknown[]) => void) & {
   callMethod?: Pixel;
   queue: unknown[][];
@@ -22,6 +26,7 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     fbq?: Pixel;
+    vgo?: (...args: unknown[]) => void;
   }
 }
 
@@ -33,10 +38,65 @@ export function campaign() {
   try {
     if (pairs.length) sessionStorage.setItem(campaignKey, JSON.stringify(current));
     else current = JSON.parse(sessionStorage.getItem(campaignKey) || "{}");
+    if (!localStorage.getItem(firstTouchKey) && Object.keys(current).length)
+      localStorage.setItem(firstTouchKey, JSON.stringify(current));
+    if (!localStorage.getItem(landingKey))
+      localStorage.setItem(
+        landingKey,
+        JSON.stringify({
+          landingPage: location.pathname + location.search,
+          referrer: document.referrer.slice(0, 300),
+          funnel: new URLSearchParams(location.search).get("funnel") === "webinar" ? "webinar" : "vsl",
+        }),
+      );
   } catch {
     /* Storage is optional. */
   }
   return current;
+}
+
+export function attribution() {
+  const last = campaign();
+  let first = last;
+  let landing = { landingPage: "", referrer: "", funnel: "vsl" as "vsl" | "webinar" };
+  try {
+    first = JSON.parse(localStorage.getItem(firstTouchKey) || "null") || last;
+    landing = { ...landing, ...JSON.parse(localStorage.getItem(landingKey) || "{}") };
+  } catch {
+    /* Storage is optional. */
+  }
+  return { first, last, ...landing };
+}
+
+export function identifyContact(email: string, firstName = "") {
+  const value = encodeURIComponent(JSON.stringify({ email: email.trim().toLowerCase(), firstName }));
+  document.cookie = `${identityKey}=${value}; Path=/; Max-Age=${60 * 60 * 24 * 90}; SameSite=Lax`;
+  try {
+    localStorage.setItem(identityKey, value);
+  } catch {}
+  identifyAc(email);
+  void attachStoredMilestones(email);
+}
+
+export function currentIdentity() {
+  const params = new URLSearchParams(location.search);
+  const queryEmail = params.get("email");
+  if (queryEmail && queryEmail.includes("@")) {
+    identifyContact(queryEmail);
+    params.delete("email");
+    params.delete("contact");
+    const next = `${location.pathname}${params.toString() ? `?${params}` : ""}${location.hash}`;
+    history.replaceState(null, "", next);
+    return { email: queryEmail.trim().toLowerCase() };
+  }
+  const cookie = document.cookie.split("; ").find((row) => row.startsWith(`${identityKey}=`));
+  const raw = cookie?.slice(identityKey.length + 1) || localStorage.getItem(identityKey) || "";
+  try {
+    const parsed = JSON.parse(decodeURIComponent(raw)) as { email?: string };
+    return parsed.email ? { email: parsed.email } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function attributed(path: string) {
@@ -58,9 +118,48 @@ function ga(...args: unknown[]) {
   (window.dataLayer ??= []).push(arguments);
 }
 
+function identifyAc(email: string) {
+  if (!acReady || !email) return;
+  window.vgo?.("setEmail", email);
+  window.vgo?.("process");
+}
+
+function enableAc() {
+  if (!funnel.acTracking || acReady) return;
+  const w = window as Window & { visitorGlobalObjectAlias?: string; vgo?: (...args: unknown[]) => void };
+  w.visitorGlobalObjectAlias = "vgo";
+  w.vgo =
+    w.vgo ||
+    function (...args: unknown[]) {
+      ((w.vgo as unknown as { q?: unknown[] }).q ||= []).push(args);
+    };
+  load("https://diffuser-cdn.app-us1.com/diffuser/diffuser.js");
+  w.vgo("setAccount", funnel.acTracking);
+  w.vgo("setTrackByDefault", true);
+  const identity = currentIdentity();
+  if (identity?.email) w.vgo("setEmail", identity.email);
+  w.vgo("process");
+  acReady = true;
+}
+
+async function attachStoredMilestones(email: string) {
+  try {
+    const stored = JSON.parse(localStorage.getItem("wva:vsl") || "[]") as string[];
+    if (!stored.length) return;
+    await fetch("/api/events/vsl", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, milestones: stored }),
+    });
+  } catch {
+    /* Tracking must never block the page. */
+  }
+}
+
 function enable() {
   if (running) return;
   running = true;
+  enableAc();
   if (funnel.analytics) {
     ga("js", new Date());
     ga("config", funnel.analytics, { send_page_view: false });
@@ -100,6 +199,14 @@ export function Tracking() {
   const [consent, setConsent] = useState("loading");
   useEffect(() => {
     campaign();
+    const identity = currentIdentity();
+    if (identity?.email && path === "/") {
+      void fetch("/api/events/vsl", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: identity.email, milestones: ["visited"] }),
+      }).catch(() => {});
+    }
     if (!marketingEnabled) return;
     let choice = "";
     try {

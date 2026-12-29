@@ -36,6 +36,8 @@ export const funnel = {
   analytics: process.env.NEXT_PUBLIC_GA_ID || "",
   pixel: process.env.NEXT_PUBLIC_META_PIXEL_ID || "",
   turnstile: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
+  acTracking: process.env.NEXT_PUBLIC_AC_TRACKING_ACCOUNT || "",
+  vslOfferAt: Number(process.env.NEXT_PUBLIC_VSL_OFFER_AT || "0") || 0,
   cta: "Apply For Your Free Strategy Call",
   mentorshipCta: "Apply For Mentorship",
 };

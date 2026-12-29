@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Play, AudioLines } from "lucide-react";
-import { media } from "@/lib/site";
-import { track } from "./tracking";
+import { funnel, media } from "@/lib/site";
+import { track, currentIdentity } from "./tracking";
 import { Mark } from "./brand";
 
 function embedUrl(source: string) {
@@ -21,19 +21,58 @@ function embedUrl(source: string) {
   return "";
 }
 
+function remember(milestone: string) {
+  try {
+    const stored = new Set(JSON.parse(localStorage.getItem("wva:vsl") || "[]") as string[]);
+    stored.add(milestone);
+    localStorage.setItem("wva:vsl", JSON.stringify([...stored]));
+    return [...stored];
+  } catch {
+    return [milestone];
+  }
+}
+
+function sendMilestones(milestones: string[], percent?: number) {
+  const identity = currentIdentity();
+  if (!identity?.email) return;
+  void fetch("/api/events/vsl", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: identity.email, milestones, percent }),
+  }).catch(() => {});
+}
+
 export function Player({ source = media.vsl, personal = false }: { source?: string; personal?: boolean }) {
   const [active, setActive] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const reported = useRef(new Set<number>());
+  const started = useRef(false);
   const embed = embedUrl(source);
 
-  function progress(percent: number) {
+  function mark(milestone: string, percent?: number) {
+    if (personal) return;
+    remember(milestone);
+    sendMilestones([milestone], percent);
+  }
+  function startedWatching() {
+    if (personal || started.current) return;
+    started.current = true;
+    mark("started");
+  }
+  function progress(percent: number, currentTime = 0) {
     if (personal || !Number.isFinite(percent)) return;
+    startedWatching();
     for (const milestone of [25, 50, 75, 100]) {
       if (percent >= milestone && !reported.current.has(milestone)) {
         reported.current.add(milestone);
         track("vsl_progress", { percent: milestone });
+        if (milestone < 100) mark(String(milestone), percent);
+        else mark("completed", 100);
       }
+    }
+    if (funnel.vslOfferAt && currentTime >= funnel.vslOfferAt && !reported.current.has(-1)) {
+      reported.current.add(-1);
+      mark("offer-reached", percent);
     }
   }
   useEffect(() => {
@@ -43,7 +82,7 @@ export function Player({ source = media.vsl, personal = false }: { source?: stri
     const post = (message: object) => player?.contentWindow?.postMessage(JSON.stringify(message), origin);
     function connect() {
       if (origin.includes("vimeo")) {
-        for (const value of ["timeupdate", "ended"]) post({ method: "addEventListener", value });
+        for (const value of ["play", "timeupdate", "ended"]) post({ method: "addEventListener", value });
       } else {
         post({ event: "listening", id: "wva" });
         post({ event: "command", func: "addEventListener", args: ["onStateChange"] });
@@ -59,9 +98,10 @@ export function Player({ source = media.vsl, personal = false }: { source?: stri
           return;
         }
       }
-      if (data?.event === "timeupdate") progress(data.data.percent * 100);
+      if (data?.event === "play" || (data?.event === "onStateChange" && data.info === 1)) startedWatching();
+      if (data?.event === "timeupdate") progress(data.data.percent * 100, data.data.seconds || 0);
       if (data?.event === "infoDelivery" && data.info?.duration)
-        progress((data.info.currentTime / data.info.duration) * 100);
+        progress((data.info.currentTime / data.info.duration) * 100, data.info.currentTime || 0);
       if (data?.event === "ended" || (data?.event === "onStateChange" && data.info === 0)) progress(100);
     }
     window.addEventListener("message", receive);
@@ -109,7 +149,10 @@ export function Player({ source = media.vsl, personal = false }: { source?: stri
           playsInline
           src={source}
           aria-label={label}
-          onTimeUpdate={(e) => progress((e.currentTarget.currentTime / e.currentTarget.duration) * 100)}
+          onPlay={() => startedWatching()}
+          onTimeUpdate={(e) =>
+            progress((e.currentTarget.currentTime / e.currentTarget.duration) * 100, e.currentTarget.currentTime)
+          }
           onEnded={() => progress(100)}
         >
           {!personal && media.captions && (

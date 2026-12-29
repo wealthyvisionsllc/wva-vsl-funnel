@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test": "node --experimental-strip-types --import ./tests/register.mjs --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
     "enrollment": "node --env-file-if-exists=.env.local scripts/enrollment.mjs"
   },
   "dependencies": {

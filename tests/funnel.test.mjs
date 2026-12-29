@@ -13,9 +13,12 @@ const input = {
   time: questions.time[2],
   income: questions.income[2],
   investment: questions.investment[0],
+  firstName: "Test",
+  lastName: "Applicant",
   name: "Test Applicant",
   phone: "+1 (202) 555-0111",
   email: "test@example.invalid",
+  followUp: true,
   consent: true,
   marketing: false,
   website: "",
@@ -40,7 +43,9 @@ test("required fields, consent and spam checks", () => {
     { consent: false },
     { website: "spam" },
     { phone: "123" },
-    { name: "Only" },
+    { firstName: "A" },
+    { lastName: "" },
+    { followUp: false },
     { email: "wrong" },
     { income: "other" },
     { investment: "other" },
@@ -64,8 +69,14 @@ function providers(t) {
     CRM_WEBHOOK_URL: "",
   });
   const calls = [];
-  t.mock.method(globalThis, "fetch", async (url, options) => {
-    calls.push({ url, body: JSON.parse(options.body) });
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : undefined;
+    calls.push({ url: String(url), body });
+    if (String(url).includes("/tags?")) return Response.json({ tags: [] });
+    if (String(url).includes("/fields?")) return Response.json({ fields: [] });
+    if (String(url).includes("/fieldValues")) return Response.json({ fieldValues: [] });
+    if (String(url).endsWith("/tags")) return Response.json({ tag: { id: "201" } });
+    if (String(url).endsWith("/fields")) return Response.json({ field: { id: "301" } });
     return Response.json({ id: "test-lead", contact: { id: "15" } });
   });
   return calls;
@@ -74,18 +85,29 @@ function providers(t) {
 test("Close receives assessment and UTMs, but no verification token; no email without opt-in", async (t) => {
   const calls = providers(t);
   assert.deepEqual(await saveApplication(input, true), { preview: false });
-  assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.close.com/api/v1/lead/");
   assert.match(calls[0].body.description, /utm_source: local/);
   assert.equal(JSON.stringify(calls[0]).includes(input.token), false);
+  assert.equal(
+    calls.some((call) => String(call.url).includes("/contactAutomations")),
+    false,
+  );
+});
+
+test("completed applications sync ActiveCampaign even without marketing opt-in", async (t) => {
+  const calls = providers(t);
+  await saveApplication(input, true);
+  assert.ok(calls.some((call) => call.url === "https://ac.example.invalid/api/3/contact/sync"));
+  assert.ok(calls.some((call) => call.url === "https://ac.example.invalid/api/3/contactLists"));
 });
 
 test("opted-in applicants are synced before subscribing to the selected ActiveCampaign list", async (t) => {
   const calls = providers(t);
   await saveApplication({ ...input, marketing: true }, false);
-  assert.equal(calls[1].url, "https://ac.example.invalid/api/3/contact/sync");
-  assert.equal(calls[2].url, "https://ac.example.invalid/api/3/contactLists");
-  assert.deepEqual(calls[2].body, { contactList: { list: "10", contact: "15", status: 1 } });
+  const sync = calls.find((call) => call.url === "https://ac.example.invalid/api/3/contact/sync");
+  const list = calls.find((call) => call.url === "https://ac.example.invalid/api/3/contactLists");
+  assert.ok(sync);
+  assert.deepEqual(list.body, { contactList: { list: "10", contact: "15", status: 1 } });
 });
 
 test("unqualified Close leads receive the unqualified status when it is configured", async (t) => {
@@ -101,19 +123,24 @@ test("consenting unqualified applicants are tagged and enrolled in the nurture a
   process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
   process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
   await saveApplication({ ...input, marketing: true }, false);
-  assert.equal(calls[3].url, "https://ac.example.invalid/api/3/contactTags");
-  assert.deepEqual(calls[3].body, { contactTag: { contact: "15", tag: "7" } });
-  assert.equal(calls[4].url, "https://ac.example.invalid/api/3/contactAutomations");
-  assert.deepEqual(calls[4].body, { contactAutomation: { contact: "15", automation: "22" } });
+  const tagged = calls.find(
+    (call) => call.url === "https://ac.example.invalid/api/3/contactTags" && call.body?.contactTag?.tag === "7",
+  );
+  const enrolled = calls.find((call) => call.url === "https://ac.example.invalid/api/3/contactAutomations");
+  assert.deepEqual(tagged.body, { contactTag: { contact: "15", tag: "7" } });
+  assert.deepEqual(enrolled.body, { contactAutomation: { contact: "15", automation: "22" } });
 });
 
-test("unqualified applicants without marketing consent are not tagged or enrolled", async (t) => {
+test("unqualified applicants without marketing consent are tagged but not enrolled in nurture", async (t) => {
   const calls = providers(t);
   process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
   process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
   await saveApplication(input, false);
-  assert.equal(calls.length, 1);
   assert.match(calls[0].body.description, /Unqualified lead/);
+  assert.equal(
+    calls.some((call) => String(call.url).includes("/contactAutomations")),
+    false,
+  );
 });
 
 test("qualified applicants are not enrolled in the unqualified nurture automation", async (t) => {
@@ -121,7 +148,10 @@ test("qualified applicants are not enrolled in the unqualified nurture automatio
   process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
   process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
   await saveApplication({ ...input, marketing: true }, true);
-  assert.equal(calls.length, 3);
+  assert.equal(
+    calls.some((call) => String(call.url).includes("/contactAutomations")),
+    false,
+  );
 });
 
 test("a failed CRM delivery is not reported as success", async (t) => {

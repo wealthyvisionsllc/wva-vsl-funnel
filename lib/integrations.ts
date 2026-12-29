@@ -1,5 +1,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import type { Application } from "./assessment";
+import { recordContact } from "./activecampaign";
+import { answerFields, applicationTags, attributionFields, cleanUtm } from "./funnel-events";
 
 type Lead = Omit<Application, "website" | "token"> & {
   qualified: boolean;
@@ -108,7 +110,33 @@ export async function saveApplication(data: Application, qualified: boolean) {
       CRM_WEBHOOK_TOKEN ? { Authorization: `Bearer ${CRM_WEBHOOK_TOKEN}` } : {},
     );
   }
-  // A lead already exists. Don't prompt for a duplicate submission if email delivery fails.
+  // Application completion is recorded even when marketing email was declined.
+  // ActiveCampaign failures must never undo a saved CRM lead or block the next step.
+  try {
+    await recordContact({
+      email: lead.email,
+      firstName: lead.firstName,
+      lastName: lead.lastName,
+      phone: lead.phone,
+      tags: applicationTags("completed", lead.qualified),
+      fields: {
+        ...answerFields({
+          experience: lead.experience,
+          challenge: lead.challenge,
+          commitment: lead.commitment,
+          goals: lead.goals,
+          time: lead.time,
+          income: lead.income,
+          investment: lead.investment,
+        }),
+        ...attributionFields({ last: cleanUtm(lead.utm), funnel: "vsl" }),
+      },
+      subscribe: true,
+    });
+  } catch {
+    console.error("WVA ActiveCampaign completion sync needs review for CRM record:", leadId, lead.submittedAt);
+  }
+  // Marketing opt-in still controls promotional list automations and unqualified nurture enrollment.
   if (lead.marketing) {
     try {
       await subscribe(lead);
