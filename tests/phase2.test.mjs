@@ -82,6 +82,7 @@ test("Close upsert reuses an existing lead for the same email", async (t) => {
       return Response.json({
         data: [{ id: "lead_existing", contacts: [{ emails: [{ email: "test@example.invalid" }] }] }],
       });
+    if (String(url).includes("/contact/?")) return Response.json({ data: [] });
     return Response.json({ id: "lead_existing" });
   });
   assert.equal(await upsertLead({ email: "Test@Example.Invalid", name: "Test Applicant", required: true }), "lead_existing");

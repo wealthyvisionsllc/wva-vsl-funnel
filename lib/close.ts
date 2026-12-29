@@ -101,19 +101,33 @@ function customPayload(ids: FieldMap, values: Record<string, string | string[] |
   return payload;
 }
 
-export async function findLeadByEmail(email: string) {
-  const query = encodeURIComponent(`email_address:"${normalizeEmail(email)}"`);
+async function searchLeadByEmail(email: string) {
+  const normalized = normalizeEmail(email);
+  const query = encodeURIComponent(`email_address:"${normalized}"`);
   const data = await closeFetch(`/lead/?query=${query}&_limit=5`);
   const leads = (data.data as CloseLead[] | undefined) || [];
-  return (
+  const matched =
     leads.find((lead) =>
       lead.contacts?.some((contact) =>
-        contact.emails?.some((item) => normalizeEmail(item.email) === normalizeEmail(email)),
+        contact.emails?.some((item) => normalizeEmail(item.email) === normalized),
       ),
     ) ||
     leads[0] ||
-    null
-  );
+    null;
+  if (matched) return matched;
+  const contacts = await closeFetch(`/contact/?email=${encodeURIComponent(normalized)}&_limit=5`);
+  const rows = (contacts.data as { lead_id?: string; emails?: { email: string }[] }[] | undefined) || [];
+  const contact = rows.find((row) => row.emails?.some((item) => normalizeEmail(item.email) === normalized));
+  return contact?.lead_id ? { id: contact.lead_id } : null;
+}
+
+export async function findLeadByEmail(email: string) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const lead = await searchLeadByEmail(email);
+    if (lead) return lead;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  return null;
 }
 
 export async function upsertLead(input: {

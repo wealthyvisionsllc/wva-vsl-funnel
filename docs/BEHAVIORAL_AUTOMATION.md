@@ -255,7 +255,7 @@ VIP product `prod_qQEFitREHpuid` marks the contact won, adds tag 105, and record
 
 ### Close pipeline
 
-Email, lowercased and trimmed, is the identity key. Writers search `email_address` before creating a lead.
+Email, lowercased and trimmed, is the identity key. Writers search `email_address` before creating a lead, and retry briefly if Close has not indexed a lead that was just created.
 
 Existing Close fields used when present:
 
