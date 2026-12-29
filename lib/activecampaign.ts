@@ -1,4 +1,5 @@
-import { FIELDS } from "./funnel-events";
+import { FIELD_IDS, FIELDS, FIRST_TOUCH_FIELDS, TAG_IDS } from "./funnel-events";
+import { normalizeEmail } from "./identity-key";
 
 type Json = Record<string, unknown>;
 
@@ -30,7 +31,7 @@ async function ac(path: string, init: RequestInit = {}) {
 }
 
 export async function findContact(email: string) {
-  const data = await ac(`/contacts?email=${encodeURIComponent(email)}`);
+  const data = await ac(`/contacts?email=${encodeURIComponent(normalizeEmail(email))}`);
   const contacts = (data.contacts as { id: string; email: string }[] | undefined) || [];
   return contacts[0] || null;
 }
@@ -45,7 +46,7 @@ export async function syncContact(input: {
     method: "POST",
     body: JSON.stringify({
       contact: {
-        email: input.email,
+        email: normalizeEmail(input.email),
         ...(input.firstName ? { firstName: input.firstName } : {}),
         ...(input.lastName ? { lastName: input.lastName } : {}),
         ...(input.phone ? { phone: input.phone } : {}),
@@ -58,6 +59,7 @@ export async function syncContact(input: {
 }
 
 export async function ensureTag(name: string) {
+  if (TAG_IDS[name]) return TAG_IDS[name];
   const cached = tagCache.get(name);
   if (cached) return cached;
   const listed = await ac(`/tags?search=${encodeURIComponent(name)}&limit=100`);
@@ -78,9 +80,10 @@ export async function ensureTag(name: string) {
 }
 
 export async function addTag(contactId: string, name: string) {
-  const tag = name === "Unqualified lead" && process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID
-    ? process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID
-    : await ensureTag(name);
+  const tag =
+    name === "Unqualified lead" && process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID
+      ? process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID
+      : await ensureTag(name);
   await ac("/contactTags", {
     method: "POST",
     body: JSON.stringify({ contactTag: { contact: contactId, tag } }),
@@ -88,11 +91,14 @@ export async function addTag(contactId: string, name: string) {
 }
 
 export async function ensureField(title: string) {
+  if (FIELD_IDS[title]) return FIELD_IDS[title];
   const cached = fieldCache.get(title);
   if (cached) return cached;
   const listed = await ac("/fields?limit=100");
-  const fields = (listed.fields as { id: string; title: string }[] | undefined) || [];
-  const existing = fields.find((field) => field.title === title);
+  const fields = (listed.fields as { id: string; title: string; perstag?: string }[] | undefined) || [];
+  const existing = fields.find(
+    (field) => field.title === title || field.perstag === title.toUpperCase().replace(/[^A-Z0-9]+/g, "_"),
+  );
   if (existing) {
     fieldCache.set(title, existing.id);
     return existing.id;
@@ -109,33 +115,36 @@ export async function ensureField(title: string) {
   return field.id;
 }
 
+export async function readFields(contactId: string) {
+  const data = await ac(`/contacts/${contactId}/fieldValues`);
+  const rows = (data.fieldValues as { field: string; value: string }[] | undefined) || [];
+  const byId = Object.fromEntries(rows.map((row) => [String(row.field), row.value]));
+  const values: Record<string, string> = {};
+  for (const title of Object.values(FIELDS)) {
+    const id = FIELD_IDS[title] || fieldCache.get(title);
+    if (id && byId[id]) values[title] = byId[id];
+  }
+  for (const [id, value] of Object.entries(byId)) {
+    const known = Object.entries(FIELD_IDS).find(([, fieldId]) => fieldId === id);
+    if (known) values[known[0]] = value;
+  }
+  return values;
+}
+
+const BLOCKED_LIST_STATUSES = new Set(["2", "3"]);
+
 export async function setFields(
   contactId: string,
   values: Record<string, string>,
-  { preserveFirstTouch = false } = {},
+  { preserveFirstTouch = true } = {},
 ) {
   if (!Object.keys(values).length) return;
-  let existing: Record<string, string> = {};
-  if (preserveFirstTouch) {
-    const data = await ac(`/contacts/${contactId}/fieldValues`);
-    const rows = (data.fieldValues as { field: string; value: string }[] | undefined) || [];
-    existing = Object.fromEntries(rows.map((row) => [String(row.field), row.value]));
-  }
+  const existing = preserveFirstTouch ? await readFields(contactId) : {};
   for (const [title, value] of Object.entries(values)) {
     if (!value) continue;
-    const field = await ensureField(title);
-    if (
-      preserveFirstTouch &&
-      (title === FIELDS.firstSource ||
-        title === FIELDS.firstMedium ||
-        title === FIELDS.firstCampaign ||
-        title === FIELDS.firstContent ||
-        title === FIELDS.firstTerm ||
-        title === FIELDS.referrer ||
-        title === FIELDS.landingPage) &&
-      existing[field]
-    )
+    if (preserveFirstTouch && FIRST_TOUCH_FIELDS.includes(title as (typeof FIRST_TOUCH_FIELDS)[number]) && existing[title])
       continue;
+    const field = await ensureField(title);
     await ac("/fieldValues", {
       method: "POST",
       body: JSON.stringify({ fieldValue: { contact: contactId, field, value } }),
@@ -143,12 +152,50 @@ export async function setFields(
   }
 }
 
+export async function contactListStatuses(contactId: string) {
+  const data = await ac(`/contacts/${contactId}/contactLists`);
+  return ((data.contactLists as { list?: string; status?: string | number }[] | undefined) || []).map((row) => ({
+    list: String(row.list || ""),
+    status: String(row.status ?? ""),
+  }));
+}
+
+export async function maySubscribe(contactId: string) {
+  const funnelList = process.env.ACTIVECAMPAIGN_LIST_ID || "8";
+  const masterList = process.env.ACTIVECAMPAIGN_MASTER_LIST_ID || "3";
+  const rows = await contactListStatuses(contactId);
+  return !rows.some(
+    (row) => (row.list === funnelList || row.list === masterList) && BLOCKED_LIST_STATUSES.has(row.status),
+  );
+}
+
 export async function addToFunnelList(contactId: string) {
+  if (!(await maySubscribe(contactId))) return false;
   const list = process.env.ACTIVECAMPAIGN_LIST_ID || "8";
   await ac("/contactLists", {
     method: "POST",
     body: JSON.stringify({ contactList: { list, contact: contactId, status: 1 } }),
   });
+  return true;
+}
+
+export async function contactHasTag(contactId: string, tagName: string) {
+  const tagId = TAG_IDS[tagName] || (await ensureTag(tagName));
+  const data = await ac(`/contacts/${contactId}/contactTags`);
+  const rows = (data.contactTags as { tag?: string }[] | undefined) || [];
+  return rows.some((row) => String(row.tag) === String(tagId));
+}
+
+export async function contactsWithTag(tagName: string) {
+  const tag = await ensureTag(tagName);
+  const contacts: { id: string; email: string }[] = [];
+  for (let offset = 0; offset < 500; offset += 100) {
+    const data = await ac(`/contacts?tagid=${tag}&limit=100&offset=${offset}`);
+    const page = (data.contacts as { id: string; email: string }[] | undefined) || [];
+    contacts.push(...page);
+    if (page.length < 100) break;
+  }
+  return contacts;
 }
 
 export async function recordContact(input: {
@@ -160,19 +207,22 @@ export async function recordContact(input: {
   fields?: Record<string, string>;
   subscribe?: boolean;
   preserveFirstTouch?: boolean;
+  strict?: boolean;
 }) {
   if (!acConfigured()) {
     console.error("WVA ActiveCampaign is not configured; skipping contact sync.");
+    if (input.strict) throw new Error("ActiveCampaign is not configured");
     return null;
   }
   try {
-    const contactId = await syncContact(input);
+    const contactId = await syncContact({ ...input, email: normalizeEmail(input.email) });
     if (input.subscribe !== false) await addToFunnelList(contactId);
     for (const tag of input.tags || []) await addTag(contactId, tag);
-    if (input.fields) await setFields(contactId, input.fields, { preserveFirstTouch: input.preserveFirstTouch });
+    if (input.fields) await setFields(contactId, input.fields, { preserveFirstTouch: input.preserveFirstTouch !== false });
     return contactId;
   } catch (error) {
     console.error("WVA ActiveCampaign sync skipped:", error instanceof Error ? error.message : "unknown");
+    if (input.strict) throw error;
     return null;
   }
 }

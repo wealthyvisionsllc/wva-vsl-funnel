@@ -1,5 +1,6 @@
 import { recordContact } from "@/lib/activecampaign";
 import { mapWebinarPayload } from "@/lib/funnel-events";
+import { previewForceFailure, runDownstream } from "@/lib/provider-error";
 import { verifyHmac } from "@/lib/signing";
 
 export async function POST(request: Request) {
@@ -19,12 +20,18 @@ export async function POST(request: Request) {
   }
   const mapped = mapWebinarPayload(body);
   if (mapped.ignore) return Response.json({ ok: true, ignored: true });
-  await recordContact({
-    email: mapped.email,
-    firstName: mapped.firstName,
-    tags: mapped.tags,
-    fields: mapped.fields,
-    subscribe: true,
+  const result = await runDownstream("webinar", mapped.email, async () => {
+    if (previewForceFailure(request)) throw new Error("forced downstream failure");
+    await recordContact({
+      email: mapped.email,
+      firstName: mapped.firstName,
+      tags: mapped.tags,
+      fields: mapped.fields,
+      subscribe: true,
+      strict: true,
+    });
+    return { ok: true };
   });
-  return Response.json({ ok: true });
+  if (!result.ok) return result.response;
+  return Response.json(result.value);
 }

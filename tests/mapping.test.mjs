@@ -55,7 +55,7 @@ test("Calendly created, canceled, rescheduled and no-show events map for the str
     }).ignore,
     true,
   );
-  assert.equal(mapCalendlyEvent("invitee.created", strategy).fields["WVA Call Start"], strategy.scheduled_event.start_time);
+  assert.equal(mapCalendlyEvent("invitee.created", strategy).fields.call_booked_datetime, strategy.scheduled_event.start_time);
 });
 
 test("VSL milestones never treat a visit as watching, and offer timing is configurable", () => {
@@ -69,7 +69,7 @@ test("VSL milestones never treat a visit as watching, and offer timing is config
 
 test("sales outcomes and webinar placeholder events use separate namespaces", () => {
   assert.deepEqual(salesTags("attended"), ["funnel:call-attended"]);
-  assert.deepEqual(salesTags("won"), ["funnel:closed-won"]);
+  assert.deepEqual(salesTags("won"), ["funnel:closed-won", "client:vip-onboarding"]);
   assert.deepEqual(salesTags("lost"), ["funnel:closed-lost"]);
   assert.deepEqual(mapWebinarPayload({ event: "registered", email: "pat@example.invalid" }).tags, [
     "webinar:registered",

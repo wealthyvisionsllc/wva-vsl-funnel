@@ -73,6 +73,7 @@ export async function verified(token: string, hostname: string) {
   });
   if (!result.ok) return false;
   const check = await result.json();
+  if (check.success === true && check.metadata?.result_with_testing_key === true) return true;
   return check.success === true && check.hostname === hostname && check.action === "apply";
 }
 

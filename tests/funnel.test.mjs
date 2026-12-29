@@ -83,9 +83,14 @@ function providers(t) {
     if (String(url).includes("/tags?")) return Response.json({ tags: [] });
     if (String(url).includes("/fields?")) return Response.json({ fields: [] });
     if (String(url).includes("/fieldValues")) return Response.json({ fieldValues: [] });
+    if (String(url).includes("/contactLists") && (!options.method || options.method === "GET"))
+      return Response.json({ contactLists: [] });
+    if (String(url).includes("/contacts?")) return Response.json({ contacts: [] });
     if (String(url).endsWith("/tags")) return Response.json({ tag: { id: "201" } });
     if (String(url).endsWith("/fields")) return Response.json({ field: { id: "301" } });
-    return Response.json({ id: "test-lead", contact: { id: "15" } });
+    if (String(url).includes("api.close.com") && String(url).includes("/lead/?"))
+      return Response.json({ data: [] });
+    return Response.json({ id: "test-lead", contact: { id: "15" }, data: [] });
   });
   return calls;
 }
@@ -93,9 +98,10 @@ function providers(t) {
 test("Close receives assessment and UTMs, but no verification token; no email without opt-in", async (t) => {
   const calls = providers(t);
   assert.deepEqual(await saveApplication(input, true), { preview: false });
-  assert.equal(calls[0].url, "https://api.close.com/api/v1/lead/");
-  assert.match(calls[0].body.description, /utm_source: local/);
-  assert.equal(JSON.stringify(calls[0]).includes(input.token), false);
+  const created = calls.find((call) => call.url === "https://api.close.com/api/v1/lead/");
+  assert.ok(created);
+  assert.match(created.body.description, /utm_source: local/);
+  assert.equal(JSON.stringify(created).includes(input.token), false);
   assert.equal(
     calls.some((call) => String(call.url).includes("/contactAutomations")),
     false,
@@ -122,8 +128,9 @@ test("unqualified Close leads receive the unqualified status when it is configur
   const calls = providers(t);
   process.env.CLOSE_UNQUALIFIED_STATUS_ID = "stat_unqualified";
   await saveApplication(input, false);
-  assert.equal(calls[0].body.status_id, "stat_unqualified");
-  assert.match(calls[0].body.description, /Unqualified lead/);
+  const created = calls.find((call) => call.url === "https://api.close.com/api/v1/lead/");
+  assert.equal(created.body.status_id, "stat_unqualified");
+  assert.match(created.body.description, /Unqualified lead/);
 });
 
 test("consenting unqualified applicants are tagged and enrolled in the nurture automation", async (t) => {
@@ -144,7 +151,8 @@ test("unqualified applicants without marketing consent are tagged but not enroll
   process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID = "7";
   process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID = "22";
   await saveApplication(input, false);
-  assert.match(calls[0].body.description, /Unqualified lead/);
+  const created = calls.find((call) => call.url === "https://api.close.com/api/v1/lead/");
+  assert.match(created.body.description, /Unqualified lead/);
   assert.equal(
     calls.some((call) => String(call.url).includes("/contactAutomations")),
     false,

@@ -264,6 +264,26 @@ progress::-webkit-progress-value {
 .legal .effective {
   color: var(--muted);
 }
+.replay-stage,
+.replay-empty {
+  width: min(100%, 858px);
+  margin: 28px auto 0;
+}
+.replay-offer,
+.replay-passcode {
+  margin-top: 28px;
+}
+.replay-secondary {
+  margin-top: 18px;
+}
+.replay-secondary a {
+  color: var(--mint);
+}
+.replay-disclaimer,
+.replay-empty .fine {
+  margin-top: 28px;
+  color: var(--muted);
+}
 @media (max-width: 540px) {
   .subpage header {
     height: 70px;

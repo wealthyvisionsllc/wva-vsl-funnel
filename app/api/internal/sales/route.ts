@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { recordContact } from "@/lib/activecampaign";
+import { upsertLead, upsertOpportunity } from "@/lib/close";
 import { FIELDS, salesTags } from "@/lib/funnel-events";
 import { fail, readJson } from "@/lib/http";
+import { normalizeEmail } from "@/lib/identity-key";
+import { previewForceFailure, runDownstream } from "@/lib/provider-error";
 import { safeEqual } from "@/lib/signing";
 
 const payload = z.object({
@@ -24,11 +27,27 @@ export async function POST(request: Request) {
   const fields: Record<string, string> = {};
   if (parsed.data.outcome === "won" && typeof parsed.data.revenue === "number")
     fields[FIELDS.revenue] = String(parsed.data.revenue);
-  await recordContact({
-    email: parsed.data.email,
-    tags: salesTags(parsed.data.outcome),
-    fields,
-    subscribe: false,
+  const email = normalizeEmail(parsed.data.email);
+  if (parsed.data.outcome === "won") fields[FIELDS.wonMarker] = "won";
+  const result = await runDownstream("internal-sales", `${email}:${parsed.data.outcome}`, async () => {
+    if (previewForceFailure(request)) throw new Error("forced downstream failure");
+    await recordContact({
+      email,
+      tags: salesTags(parsed.data.outcome),
+      fields,
+      subscribe: false,
+      strict: true,
+    });
+    const leadId = await upsertLead({ email, source: "internal-sales", required: true });
+    if (process.env.CLOSE_API_KEY && !leadId) throw new Error("Close lead upsert failed");
+    if (leadId)
+      await upsertOpportunity({
+        leadId,
+        kind: parsed.data.outcome === "attended" ? "attended" : parsed.data.outcome,
+        valueCents: parsed.data.outcome === "won" ? Math.round((parsed.data.revenue || 2499) * 100) : undefined,
+      });
+    return { ok: true };
   });
-  return Response.json({ ok: true });
+  if (!result.ok) return result.response;
+  return Response.json(result.value);
 }
