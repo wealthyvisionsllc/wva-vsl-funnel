@@ -68,7 +68,7 @@ Reuse existing copy from Post Book Email, LP No Book, Post Webby Follow Ups, and
 | Webinar registered, did not attend | `webinar:registered` and not `webinar:attended` | attended, unsubscribed |
 | Webinar attended, left before offer | `webinar:attended` and not `webinar:offer-reached` | offer reached, applied |
 | Webinar offer, did not apply | `webinar:offer-reached` and not `funnel:app-started` | applied |
-| Replay follow-up | `webinar:replay-watched` | applied, unsubscribed |
+| Replay follow-up | `webinar:replay-watched` is no longer written by `/replay`. A replay click writes `replay:link-clicked` (142), which is not a confirmed watch. | applied, unsubscribed |
 
 Priority: enrolled / closed won exits every acquisition sequence. A booked call exits booking reminders. Completing an application exits abandonment. Unsubscribed contacts receive no further marketing email. Do not run VSL and webinar sales offers at the same time for one contact.
 
@@ -150,9 +150,8 @@ New:
 - `WEBINAR_OFFER_AT_MINUTES`
 - `WEBINAR_REGISTRATION_URL`
 - `WEBINAR_REPLAY_URL` — set this to `https://go.wealthyvisions.com/replay`
-- `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` — Server-to-Server OAuth app used only to download cloud recordings
-- `BLOB_READ_WRITE_TOKEN` — created when a Vercel Blob store is connected to this project
-- `REPLAY_OFFER_AT` — seconds into the replay when the mentorship CTA appears, used when the recording is shorter than `WEBINAR_OFFER_AT_MINUTES`
+- `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` — Server-to-Server OAuth app used only to list cloud recordings
+- `REPLAY_OVERRIDE_URL` — optional https Zoom share URL that replaces the live Zoom lookup
 - `REPLAY_LINK_SECRET` — optional; signs `/replay?t=` links. Falls back to `INTERNAL_EVENTS_SECRET`
 - `WHOP_WEBHOOK_SECRET`
 - `CLOSE_PIPELINE_ID` (defaults to Closer `pipe_4qcXoY5sL8OHBPosEHqveJ`)
@@ -248,43 +247,46 @@ Sample registration body:
 {"event":"meeting.registration_created","event_ts":1798500000000,"payload":{"object":{"id":"123456789","uuid":"abc","start_time":"2027-01-03T01:00:00Z","occurrences":[{"occurrence_id":"sun-1","start_time":"2027-01-03T01:00:00Z"}],"registrant":{"id":"reg_1","email":"pat@example.com","first_name":"Pat","last_name":"Lee"}}}}
 ```
 
-### Zoom Server-to-Server app for replay downloads
+### Zoom Server-to-Server app for replay links
 
-The webhook-only app cannot download recordings. Create a second app:
+The webhook-only app cannot list recordings. Create a second app:
 
 1. Zoom Marketplace → Develop → Build App → Server-to-Server OAuth.
-2. Name it `WVA weekly replay download`.
+2. Name it `WVA weekly replay lookup`.
 3. Add scopes:
-   - `cloud_recording:read:list_recording_files:admin` (cloud recording read)
-   - `cloud_recording:read:recording:admin` if Zoom lists it separately
-   - an account settings read scope, such as `account:read:settings:admin`, so the health check can confirm cloud recording is on
+   - `cloud_recording:read:list_recording_files:admin`
+   - `cloud_recording:read:list_user_recordings:admin`
+   - `meeting:read:meeting:admin` if the host id is not already on the recording response
+   - `account:read:settings:admin` so the health check can confirm cloud recording is on
 4. Activate the app. Copy Account ID, Client ID, and Client Secret into `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, and `ZOOM_CLIENT_SECRET`.
 5. In Zoom Settings → Recording, turn on **Cloud recording**. Turn on automatic recording for the Sunday meeting if the replay should appear without a manual start.
-6. Leave cloud recording share links unused. The site downloads `download_url` with the OAuth `download_access_token` or access token, including when sharing requires a passcode or authenticated users.
-7. Create a Vercel Blob store, connect it to this project, and confirm `BLOB_READ_WRITE_TOKEN` is present on Preview and Production. Do this in the Vercel dashboard; creating the store is a billing action.
-8. Check permissions without printing secrets:
+6. Recording sharing settings Abel should use:
+   - Turn on cloud recording sharing.
+   - Allow viewers to open the share link without signing in.
+   - Optionally turn the passcode off, so **Watch the replay** opens without an extra step.
+   - If a passcode stays on, `/replay` shows it and appends Zoom's `recording_play_passcode` to the share URL when Zoom returns that field.
+7. Check permissions without printing secrets:
 
 ```bash
 curl -H "x-wva-internal-secret: $INTERNAL_EVENTS_SECRET" \
   "https://go.wealthyvisions.com/api/internal/replays?check=1"
 ```
 
-The response reports whether the OAuth token, cloud recording read scope, cloud recording setting, and recording-list permission passed. A 401, 403, or missing scope keeps the previous replay, logs `[REPLAY_PERMISSION]`, and returns 5xx so Zoom retries. A recording that is not processed yet also keeps the previous replay and returns 5xx.
-
-`GET /api/internal/replays` lists every stored recording. `POST` with `{"currentId":"..."}` sets which one `/replay` shows.
+`GET /api/internal/replays` lists Zoom recordings for `ZOOM_MEETING_ID`. It does not change which recording is current. `/replay` caches that lookup for 10 minutes. `recording.completed` for this meeting revalidates the cache and does not download the file. A newer recording that is still processing is skipped, so the previous completed share link stays on the page. Older recordings stay in Zoom.
 
 ### Replay page and tags
 
-`/replay` is the permanent URL for every email. A page visit is not a watch. Started writes tag 130 `webinar:replay-watched`. Later milestones write `replay:25` (136), `replay:50` (137), `replay:75` (138), `replay:offer-reached` (139), `replay:completed` (140), and `replay:cta-clicked` (141). Identified viewers also update watch minutes, session id, session date, and `last_funnel=webinar`. `first_*` fields stay write-once. Replay tracking never re-subscribes an unsubscribed contact.
+`/replay` is the permanent URL for every email. The page shows the session date and a **Watch the replay** button that opens the Zoom share link in a new tab. The Apply for Mentorship CTA stays visible and uses `utm_source=replay&utm_medium=web&utm_campaign=weekly-replay`.
+
+A page visit is not a watch, and a click is not a watch. An identified click on **Watch the replay** writes `replay:link-clicked` (142). A CTA click writes `replay:cta-clicked` (141). `/replay` no longer writes `webinar:replay-watched` (130) or `replay:25` through `replay:completed` (136–140). Those tags remain in ActiveCampaign unused. Replay tracking never re-subscribes an unsubscribed contact, and `first_*` fields stay write-once.
 
 Prefer `/replay?t=` signed links. ActiveCampaign can also send `/replay?e=%EMAIL%`; the page removes that parameter from the address bar. Anonymous viewers get analytics events only.
 
 Sequence mapping:
 
-- WEB-1 exits when `webinar:replay-watched` (130) is added.
-- WEB-2 exits when `webinar:replay-watched` (130) is added.
-- WEB-4 starts when `webinar:replay-watched` (130) is added. `replay:offer-reached` (139) is the verified offer milestone for reporting; WEB-4 entry stays on tag 130 unless the sequence spec is updated.
-- Contacts tagged 105, 118, or 133 can still receive replay tags. The sequence spec suppresses WEB-1, WEB-2, and WEB-4 for those tags, so tracking does not enroll them.
+- WEB-1 and WEB-2 previously exited on `webinar:replay-watched` (130). That tag is no longer written by the site.
+- WEB-4 previously started on tag 130. It should not start on `replay:link-clicked` (142), because a click is not a confirmed watch.
+- Contacts tagged 105, 118, or 133 can still receive click tags. The sequence spec suppresses acquisition sequences for those tags.
 
 ### Whop webhook
 

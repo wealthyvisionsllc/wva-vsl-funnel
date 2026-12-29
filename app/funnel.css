@@ -269,7 +269,8 @@ progress::-webkit-progress-value {
   width: min(100%, 858px);
   margin: 28px auto 0;
 }
-.replay-offer {
+.replay-offer,
+.replay-passcode {
   margin-top: 28px;
 }
 .replay-secondary {

@@ -10,7 +10,7 @@ import {
 } from "./funnel-events";
 import { normalizeEmail } from "./identity-key";
 import { upsertLead, upsertOpportunity } from "./close";
-import { handleRecordingCompleted, logReplayError } from "./replay";
+import { handleRecordingCompleted } from "./replay";
 
 type ZoomBody = {
   event?: string;
@@ -94,10 +94,7 @@ function sessionFieldsFor(
   return fields;
 }
 
-export async function handleZoomEvent(
-  body: ZoomBody,
-  options: { failUpload?: boolean; failPermission?: boolean; origin?: string } = {},
-) {
+export async function handleZoomEvent(body: ZoomBody) {
   const object = (body.payload?.object || {}) as Parameters<typeof zoomSession>[0] & {
     registrant?: { email?: string; first_name?: string; last_name?: string; id?: string };
     participant?: Participant;
@@ -109,14 +106,7 @@ export async function handleZoomEvent(
   )
     return { ignored: "other-meeting" };
 
-  if (body.event === "recording.completed") {
-    try {
-      return await handleRecordingCompleted(body, options);
-    } catch (error) {
-      logReplayError(`${body.event}:${body.event_ts || ""}`, error);
-      throw error;
-    }
-  }
+  if (body.event === "recording.completed") return handleRecordingCompleted(body);
 
   if (body.event === "meeting.registration_created") {
     const email = normalizeEmail(object.registrant?.email || "");

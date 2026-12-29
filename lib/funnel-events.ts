@@ -66,6 +66,7 @@ export const TAG_IDS: Record<string, string> = {
   "replay:offer-reached": "139",
   "replay:completed": "140",
   "replay:cta-clicked": "141",
+  "replay:link-clicked": "142",
   "webinar:no-show": "131",
   "webinar:left-before-offer": "132",
   "client:vip-onboarding": "133",

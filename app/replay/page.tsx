@@ -1,8 +1,8 @@
-import { ReplayPlayer } from "@/components/replay-player";
+import { ReplayActions } from "@/components/replay-actions";
 import { Subpage } from "@/components/subpage";
-import { publicReplay, replayOfferAt } from "@/lib/replay";
+import { publicReplay } from "@/lib/replay";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 600;
 export const metadata = { title: "Weekly Session Replay" };
 
 function formatSessionDate(value: string) {
@@ -28,7 +28,7 @@ export default async function ReplayPage() {
         intro="Wealthy Visions Academy publishes each Sunday session here after the recording is ready."
       >
         <div className="replay-empty">
-          <p>The replay is not available yet. Register for the next Sunday session and we will post the recording here.</p>
+          <p>The replay is not available yet. Register for the next Sunday session and the recording will be linked here.</p>
           {registration ? (
             <p>
               <a className="cta" href={registration}>
@@ -56,11 +56,7 @@ export default async function ReplayPage() {
           : "Wealthy Visions Academy weekly live trading session"
       }
     >
-      <ReplayPlayer
-        src={recording.blobUrl}
-        offerAt={replayOfferAt(recording.durationSeconds)}
-        sessionDate={recording.sessionDate}
-      />
+      <ReplayActions shareUrl={recording.shareUrl} passcode={recording.passcode} />
       <p className="fine replay-disclaimer">
         Futures and Forex trading involve substantial risk of loss. WVA provides education, not personalized investment
         advice. Past performance does not guarantee future results.

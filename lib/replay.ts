@@ -1,83 +1,37 @@
+import { unstable_cache, revalidateTag } from "next/cache.js";
 import { configuredZoomMeetingId, isConfiguredZoomMeeting, zoomSession } from "./funnel-events";
-import { logProviderError } from "./provider-error";
-import {
-  currentRecording,
-  readManifest,
-  readStoredRecording,
-  storeRecording,
-  writeManifest,
-  type ReplayManifest,
-  type ReplayRecording,
-} from "./replay-store";
+
+export const REPLAY_CACHE_TAG = "wva-replay";
+export const REPLAY_CACHE_SECONDS = 600;
 
 type RecordingFile = {
-  id?: string;
   file_type?: string;
-  file_size?: number;
-  download_url?: string;
-  recording_type?: string;
-  recording_start?: string;
-  recording_end?: string;
   status?: string;
+  recording_start?: string;
 };
 
-type RecordingObject = {
+export type ZoomRecordingMeeting = {
   id?: string | number;
   uuid?: string;
+  host_id?: string;
   start_time?: string;
-  duration?: number;
-  occurrence_id?: string;
+  share_url?: string;
+  password?: string;
+  recording_play_passcode?: string;
   recording_files?: RecordingFile[];
 };
 
-export type RecordingBody = {
-  event?: string;
-  event_ts?: number;
-  download_token?: string;
-  payload?: { object?: RecordingObject };
-  mockDownloadUrl?: string;
+export type PublicReplay = {
+  meetingId: string;
+  occurrenceId: string;
+  sessionDate: string;
+  shareUrl: string;
+  passcode: string;
+  source: "zoom" | "override";
 };
-
-export class ReplayPermissionError extends Error {
-  permission: string;
-  status: number;
-  constructor(permission: string, status: number, message: string) {
-    super(message);
-    this.permission = permission;
-    this.status = status;
-  }
-}
-
-export class ReplayNotReadyError extends Error {}
 
 function zoomConfigured() {
   return !!(process.env.ZOOM_ACCOUNT_ID && process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET);
-}
-
-function previewMockAllowed() {
-  return process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "test" || process.env.REPLAY_STORE === "memory";
-}
-
-export function pickMp4(files: RecordingFile[] = []) {
-  const videos = files.filter(
-    (file) =>
-      String(file.file_type || "").toUpperCase() === "MP4" &&
-      file.download_url &&
-      (!file.status || file.status === "completed"),
-  );
-  return (
-    videos.find((file) => file.recording_type === "shared_screen_with_speaker_view") ||
-    videos.sort((a, b) => (b.file_size || 0) - (a.file_size || 0))[0] ||
-    null
-  );
-}
-
-export function replayOfferAt(durationSeconds: number) {
-  const configured = Number(process.env.REPLAY_OFFER_AT || "0") || 0;
-  const live = (Number(process.env.WEBINAR_OFFER_AT_MINUTES || "0") || 0) * 60;
-  const target = configured || live;
-  if (durationSeconds > 0 && target > durationSeconds) return configured || Math.max(1, Math.floor(durationSeconds / 2));
-  return target;
 }
 
 function hasCloudRecordingRead(scope: string) {
@@ -87,36 +41,19 @@ function hasCloudRecordingRead(scope: string) {
     .some((item) => item.includes("cloud_recording") && item.includes("read"));
 }
 
-function permissionFailure(permission: string, status: number, detail: string) {
-  const error = new ReplayPermissionError(permission, status, detail);
-  console.error(
-    "[REPLAY_PERMISSION]",
-    JSON.stringify({
-      permission,
-      status,
-      meetingId: configuredZoomMeetingId(),
-      error: detail,
-    }),
-  );
-  return error;
-}
-
 async function zoomAccessToken() {
   const account = process.env.ZOOM_ACCOUNT_ID || "";
   const id = process.env.ZOOM_CLIENT_ID || "";
   const secret = process.env.ZOOM_CLIENT_SECRET || "";
-  if (!account || !id || !secret)
-    throw permissionFailure("zoom-oauth", 503, "Zoom Server-to-Server credentials are not set");
+  if (!account || !id || !secret) throw new Error("Zoom Server-to-Server credentials are not set");
   const basic = Buffer.from(`${id}:${secret}`).toString("base64");
   const response = await fetch(
     `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(account)}`,
     { method: "POST", headers: { Authorization: `Basic ${basic}` }, signal: AbortSignal.timeout(15000) },
   );
-  if (response.status === 401 || response.status === 403)
-    throw permissionFailure("zoom-oauth", response.status, "Zoom rejected the Server-to-Server credentials");
   if (!response.ok) throw new Error(`Zoom OAuth returned ${response.status}`);
   const body = (await response.json()) as { access_token?: string; scope?: string };
-  if (!body.access_token) throw permissionFailure("zoom-oauth", 502, "Zoom OAuth returned no access token");
+  if (!body.access_token) throw new Error("Zoom OAuth returned no access token");
   return { token: body.access_token, scope: body.scope || "" };
 }
 
@@ -125,6 +62,150 @@ async function zoomGet(path: string, token: string) {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(15000),
   });
+}
+
+export function recordingReady(meeting: ZoomRecordingMeeting) {
+  if (!meeting.share_url) return false;
+  const files = meeting.recording_files || [];
+  if (!files.length) return false;
+  return files.every((file) => !file.status || file.status === "completed");
+}
+
+export function shareUrlWithPasscode(shareUrl: string, passcode: string) {
+  if (!shareUrl || !passcode) return shareUrl;
+  const url = new URL(shareUrl);
+  if (!url.searchParams.get("pwd")) url.searchParams.set("pwd", passcode);
+  return url.toString();
+}
+
+export function selectLatestCompleted(meetings: ZoomRecordingMeeting[], meetingId: string) {
+  const ready = meetings
+    .filter((meeting) => String(meeting.id || "") === meetingId && recordingReady(meeting))
+    .sort((left, right) => Date.parse(right.start_time || "") - Date.parse(left.start_time || ""));
+  const chosen = ready[0];
+  if (!chosen?.share_url) return null;
+  const passcode = chosen.recording_play_passcode || chosen.password || "";
+  return {
+    meetingId,
+    occurrenceId: String(chosen.uuid || ""),
+    sessionDate: chosen.start_time || "",
+    shareUrl: shareUrlWithPasscode(chosen.share_url, passcode),
+    passcode: chosen.password || passcode,
+    source: "zoom" as const,
+  };
+}
+
+function monthWindows(now = new Date()) {
+  const windows: { from: string; to: string }[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    const to = new Date(now);
+    to.setUTCDate(to.getUTCDate() - index * 28);
+    const from = new Date(to);
+    from.setUTCDate(from.getUTCDate() - 27);
+    windows.push({ from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) });
+  }
+  return windows;
+}
+
+async function listMeetingRecordings(token: string, meetingId: string) {
+  const latest = await zoomGet(`/meetings/${encodeURIComponent(meetingId)}/recordings`, token);
+  const meetings: ZoomRecordingMeeting[] = [];
+  let hostId = "";
+  if (latest.ok) {
+    const body = (await latest.json()) as ZoomRecordingMeeting;
+    meetings.push(body);
+    hostId = body.host_id || "";
+  } else if (latest.status !== 404) {
+    throw new Error(`Zoom recordings lookup returned ${latest.status}`);
+  }
+  if (!hostId) {
+    const meeting = await zoomGet(`/meetings/${encodeURIComponent(meetingId)}`, token);
+    if (meeting.ok) hostId = ((await meeting.json()) as { host_id?: string }).host_id || "";
+  }
+  if (hostId) {
+    for (const window of monthWindows()) {
+      const listed = await zoomGet(
+        `/users/${encodeURIComponent(hostId)}/recordings?meeting_id=${encodeURIComponent(meetingId)}&from=${window.from}&to=${window.to}&page_size=30`,
+        token,
+      );
+      if (listed.status === 401 || listed.status === 403) break;
+      if (!listed.ok) continue;
+      const body = (await listed.json()) as { meetings?: ZoomRecordingMeeting[] };
+      meetings.push(...(body.meetings || []));
+    }
+  }
+  const unique = new Map<string, ZoomRecordingMeeting>();
+  for (const meeting of meetings) {
+    const key = String(meeting.uuid || meeting.start_time || meeting.share_url || "");
+    if (key) unique.set(key, meeting);
+  }
+  return [...unique.values()];
+}
+
+export async function listReplays() {
+  const meetingId = configuredZoomMeetingId();
+  if (!meetingId || !zoomConfigured()) return { meetingId, recordings: [] as ZoomRecordingMeeting[] };
+  const auth = await zoomAccessToken();
+  const recordings = await listMeetingRecordings(auth.token, meetingId);
+  return { meetingId, recordings };
+}
+
+async function loadZoomReplay() {
+  const meetingId = configuredZoomMeetingId();
+  if (!meetingId || !zoomConfigured()) return null;
+  const auth = await zoomAccessToken();
+  const recordings = await listMeetingRecordings(auth.token, meetingId);
+  return selectLatestCompleted(recordings, meetingId);
+}
+
+const cachedZoomReplay = unstable_cache(loadZoomReplay, ["wva-zoom-replay"], {
+  tags: [REPLAY_CACHE_TAG],
+  revalidate: REPLAY_CACHE_SECONDS,
+});
+
+export async function publicReplay(): Promise<PublicReplay | null> {
+  const override = process.env.REPLAY_OVERRIDE_URL || "";
+  if (override.startsWith("https://")) {
+    return {
+      meetingId: configuredZoomMeetingId(),
+      occurrenceId: "override",
+      sessionDate: "",
+      shareUrl: override,
+      passcode: "",
+      source: "override",
+    };
+  }
+  try {
+    return await cachedZoomReplay();
+  } catch (error) {
+    console.error(
+      "[REPLAY_LOOKUP]",
+      JSON.stringify({ meetingId: configuredZoomMeetingId(), error: error instanceof Error ? error.message : "unknown" }),
+    );
+    return null;
+  }
+}
+
+export function revalidateReplayCache() {
+  try {
+    revalidateTag(REPLAY_CACHE_TAG, { expire: 0 });
+  } catch (error) {
+    console.error(
+      "[REPLAY_REVALIDATE]",
+      JSON.stringify({ error: error instanceof Error ? error.message : "revalidate failed" }),
+    );
+  }
+}
+
+export async function handleRecordingCompleted(body: {
+  event?: string;
+  payload?: { object?: { id?: string | number } };
+}) {
+  const session = zoomSession(body.payload?.object || {});
+  if (!isConfiguredZoomMeeting(session.sessionId)) return { ignored: "other-meeting" };
+  revalidateReplayCache();
+  console.log("[REPLAY_REVALIDATE]", JSON.stringify({ meetingId: session.sessionId, event: body.event || "" }));
+  return { ok: true, revalidated: true };
 }
 
 export async function checkReplayPermissions() {
@@ -151,25 +232,21 @@ export async function checkReplayPermissions() {
     report.oauth.detail = error instanceof Error ? error.message : "OAuth failed";
     return report;
   }
-  if (hasCloudRecordingRead(scope)) {
-    report.cloudRecordingReadScope = { ok: true, detail: "Token includes a cloud recording read scope" };
-  } else {
-    report.cloudRecordingReadScope = {
-      ok: false,
-      detail: "Missing cloud recording read scope on the Server-to-Server app",
-    };
-  }
+  report.cloudRecordingReadScope = hasCloudRecordingRead(scope)
+    ? { ok: true, detail: "Token includes a cloud recording read scope" }
+    : { ok: false, detail: "Missing cloud recording read scope on the Server-to-Server app" };
   const settings = await zoomGet("/accounts/me/settings", token);
   if (settings.status === 401 || settings.status === 403) {
     report.cloudRecordingEnabled.detail = "Cannot read account recording settings; add an account settings read scope";
   } else if (!settings.ok) {
     report.cloudRecordingEnabled.detail = `Account settings returned ${settings.status}`;
   } else {
-    const body = (await settings.json()) as { recording?: { cloud_recording?: boolean } };
+    const body = (await settings.json()) as { recording?: { cloud_recording?: boolean; auto_recording?: string } };
     const enabled = body.recording?.cloud_recording === true;
+    const automatic = body.recording?.auto_recording || "unknown";
     report.cloudRecordingEnabled = {
       ok: enabled,
-      detail: enabled ? "Cloud recording is on" : "Cloud recording is off",
+      detail: enabled ? `Cloud recording is on; automatic recording is ${automatic}` : "Cloud recording is off",
     };
   }
   if (!meetingId) {
@@ -178,7 +255,8 @@ export async function checkReplayPermissions() {
   }
   const listed = await zoomGet(`/meetings/${encodeURIComponent(meetingId)}/recordings`, token);
   if (listed.status === 401 || listed.status === 403) {
-    report.recordingList.detail = "Recording list was denied; cloud recording read scope is missing or recording access is restricted";
+    report.recordingList.detail =
+      "Recording list was denied; cloud recording read scope is missing or recording access is restricted";
   } else if (listed.status === 404) {
     report.recordingList = { ok: true, detail: "Recording list is permitted; no recording is available yet" };
   } else if (!listed.ok) {
@@ -187,152 +265,4 @@ export async function checkReplayPermissions() {
     report.recordingList = { ok: true, detail: "Recording list permission passed" };
   }
   return report;
-}
-
-async function assertRecordingPermissions() {
-  const auth = await zoomAccessToken();
-  if (!hasCloudRecordingRead(auth.scope))
-    throw permissionFailure("cloud-recording-read-scope", 403, "Missing cloud recording read scope");
-  const settings = await zoomGet("/accounts/me/settings", auth.token);
-  if (settings.status === 401 || settings.status === 403)
-    throw permissionFailure("cloud-recording-settings", settings.status, "Cannot verify that cloud recording is on");
-  if (settings.ok) {
-    const body = (await settings.json()) as { recording?: { cloud_recording?: boolean } };
-    if (body.recording?.cloud_recording === false)
-      throw permissionFailure("cloud-recording-enabled", 403, "Cloud recording is off");
-  }
-  const meetingId = configuredZoomMeetingId();
-  const listed = await zoomGet(`/meetings/${encodeURIComponent(meetingId)}/recordings`, auth.token);
-  if (listed.status === 401 || listed.status === 403)
-    throw permissionFailure("recording-list", listed.status, "Recording list permission failed");
-  if (listed.status === 404) throw new ReplayNotReadyError("Recording is not processed yet");
-  if (!listed.ok) throw new Error(`Zoom recordings lookup returned ${listed.status}`);
-  const payload = (await listed.json()) as {
-    recording_files?: RecordingFile[];
-    download_access_token?: string;
-  };
-  return {
-    token: payload.download_access_token || auth.token,
-    files: payload.recording_files || [],
-  };
-}
-
-async function downloadRecording(url: string, token: string) {
-  if (url === "fixture://replay") {
-    const { readFile } = await import("node:fs/promises");
-    const { join } = await import("node:path");
-    const bytes = await readFile(join(process.cwd(), "public/replay-fixture.mp4"));
-    return new Response(bytes, { headers: { "content-type": "video/mp4", "content-length": String(bytes.length) } });
-  }
-  if (/\/rec\/(share|play)\//.test(url)) throw new Error("Refusing to download a public Zoom share link");
-  const response = await fetch(url, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    redirect: "follow",
-    signal: AbortSignal.timeout(240000),
-  });
-  if (response.status === 401 || response.status === 403)
-    throw permissionFailure("recording-download", response.status, "Recording download was denied");
-  if (response.status === 404) throw new ReplayNotReadyError("Recording file is not downloadable yet");
-  if (!response.ok || !response.body) throw new Error(`Recording download returned ${response.status}`);
-  return response;
-}
-
-function durationSeconds(object: RecordingObject, file: RecordingFile | null) {
-  if (file?.recording_start && file.recording_end) {
-    const seconds = Math.round((Date.parse(file.recording_end) - Date.parse(file.recording_start)) / 1000);
-    if (seconds > 0) return seconds;
-  }
-  return Math.max(0, Math.round(Number(object.duration || 0) * 60));
-}
-
-export async function handleRecordingCompleted(
-  body: RecordingBody,
-  options: { failUpload?: boolean; failPermission?: boolean; origin?: string } = {},
-) {
-  const object = body.payload?.object || {};
-  const session = zoomSession(object);
-  if (!isConfiguredZoomMeeting(session.sessionId)) return { ignored: "other-meeting" };
-
-  const manifest = await readManifest();
-  const files = object.recording_files || [];
-  const pending = files.some((file) => file.status && file.status !== "completed");
-  const file = pickMp4(files);
-  const recordingId = String(file?.id || "");
-  if (recordingId && manifest.recordings.some((row) => row.id === recordingId && row.status === "ready"))
-    return { duplicate: true, currentId: manifest.currentId };
-
-  if (options.failPermission)
-    throw permissionFailure("cloud-recording-read-scope", 403, "Missing cloud recording read scope");
-
-  const useMock = previewMockAllowed() && !zoomConfigured();
-  const access = useMock ? null : await assertRecordingPermissions();
-
-  if (!file || pending) throw new ReplayNotReadyError("Recording is not processed yet");
-  if (options.failUpload) throw new Error("forced replay upload failure");
-
-  let downloadUrl = file.download_url || "";
-  let token = body.download_token || "";
-  if (useMock) {
-    downloadUrl = body.mockDownloadUrl || "fixture://replay";
-    token = "";
-  } else if (access) {
-    token = access.token || token;
-    const fresh = pickMp4(access.files);
-    if (fresh?.download_url) downloadUrl = fresh.download_url;
-  }
-  if (!downloadUrl) throw new ReplayNotReadyError("Recording completed without a download URL");
-
-  const downloaded = await downloadRecording(downloadUrl, token);
-  const pathname = `replays/${recordingId}.mp4`;
-  const stored = await storeRecording(pathname, downloaded.body || Buffer.from(await downloaded.arrayBuffer()));
-  const bytes = Number(downloaded.headers.get("content-length") || file.file_size || 0);
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    const saved = await readStoredRecording(pathname);
-    if (!saved?.length) throw new Error("Replay verify found an empty file");
-  } else {
-    const check = await fetch(stored.url, { method: "HEAD", signal: AbortSignal.timeout(15000) });
-    if (!check.ok) throw new Error(`Replay verify failed with ${check.status}`);
-  }
-
-  const recording: ReplayRecording = {
-    id: recordingId,
-    meetingId: session.sessionId,
-    occurrenceId: session.occurrenceId,
-    sessionDate: session.sessionDate || file.recording_start || "",
-    durationSeconds: durationSeconds(object, file),
-    blobUrl: useMock ? "/replay-fixture.mp4" : stored.url,
-    pathname: stored.pathname,
-    bytes,
-    status: "ready",
-    createdAt: new Date().toISOString(),
-  };
-  const next: ReplayManifest = {
-    currentId: recording.id,
-    recordings: [...manifest.recordings.filter((row) => row.id !== recording.id), recording],
-  };
-  await writeManifest(next);
-  return { ok: true, currentId: next.currentId, recordingId };
-}
-
-export async function listReplays() {
-  return readManifest();
-}
-
-export async function setCurrentReplay(recordingId: string) {
-  const manifest = await readManifest();
-  const match = manifest.recordings.find((row) => row.id === recordingId && row.status === "ready");
-  if (!match) throw new Error("Recording is not in the manifest");
-  const next = { ...manifest, currentId: match.id };
-  await writeManifest(next);
-  return next;
-}
-
-export async function publicReplay() {
-  const manifest = await readManifest();
-  return currentRecording(manifest);
-}
-
-export function logReplayError(eventId: string, error: unknown) {
-  if (error instanceof ReplayPermissionError) return;
-  logProviderError({ provider: "zoom-recording", eventId, step: "recording-copy", error });
 }
