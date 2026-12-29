@@ -97,6 +97,7 @@ export const FIELDS = {
   webinarMinutes: "webinar:watch-minutes",
   webinarSessionId: "webinar_session_id",
   webinarOccurrenceId: "webinar_occurrence_id",
+  webinarRegistrantId: "webinar_registrant_id",
   webinarSessionDate: "webinar_session_date",
   webinarRegistrationUrl: "webinar_registration_url",
   webinarReplayUrl: "webinar_replay_url",
@@ -419,20 +420,39 @@ type ZoomObject = {
 
 export function zoomSession(object: ZoomObject = {}) {
   const occurrence = object.occurrences?.[0];
+  const occurrenceId = String(object.occurrence_id || occurrence?.occurrence_id || "");
+  const uuid = String(object.uuid || "");
   return {
     sessionId: String(object.id || ""),
-    occurrenceId: String(object.occurrence_id || occurrence?.occurrence_id || object.uuid || ""),
+    occurrenceId: occurrenceId || uuid,
+    scheduledOccurrenceId: occurrenceId,
+    uuid,
     sessionDate: object.start_time || occurrence?.start_time || "",
   };
 }
 
+export function configuredZoomMeetingId() {
+  return String(process.env.ZOOM_MEETING_ID || "").replace(/\s+/g, "");
+}
+
+export function isConfiguredZoomMeeting(sessionId: string) {
+  const configured = configuredZoomMeetingId();
+  if (!configured || !sessionId) return false;
+  return sessionId.replace(/\s+/g, "") === configured;
+}
+
 export function sameWebinarSession(
   fields: Record<string, string>,
-  session: { sessionId: string; occurrenceId: string },
+  session: { sessionId: string; occurrenceId: string; uuid?: string; sessionDate?: string },
 ) {
   if (!session.sessionId || fields[FIELDS.webinarSessionId] !== session.sessionId) return false;
-  if (!session.occurrenceId) return false;
-  return fields[FIELDS.webinarOccurrenceId] === session.occurrenceId;
+  const stored = fields[FIELDS.webinarOccurrenceId] || "";
+  if (stored && session.occurrenceId && stored === session.occurrenceId) return true;
+  if (stored && session.uuid && stored === session.uuid) return true;
+  const scheduled = "scheduledOccurrenceId" in session ? String(session.scheduledOccurrenceId || "") : "";
+  if (stored && scheduled && stored !== scheduled && stored !== session.uuid) return false;
+  if (session.sessionDate && fields[FIELDS.webinarSessionDate] === session.sessionDate) return true;
+  return false;
 }
 
 export function classifyWhopProduct(input: { productId?: string; title?: string }) {

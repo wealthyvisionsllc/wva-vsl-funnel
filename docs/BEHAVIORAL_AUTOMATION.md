@@ -18,7 +18,7 @@ This document is the implementation map for the VSL funnel at `https://go.wealth
 | Funnel | Label | Status |
 | --- | --- | --- |
 | Evergreen VSL | `vsl` | Live site |
-| Weekly live webinar | `webinar` | Zoom, Sundays 8 PM ET |
+| Weekly live session | `webinar` | Recurring Zoom meeting with registration, Sundays 8 PM ET |
 
 Both funnels write to the same ActiveCampaign contact record and the same sales tags.
 
@@ -41,7 +41,7 @@ Both funnels write to the same ActiveCampaign contact record and the same sales 
 | VSL visited | Identifiable homepage visit only | Verified visit, not a watch | `vsl:visited` |
 | VSL started / 25 / 50 / 75 / completed | Player play and timeupdate events | Verified watch | `vsl:started`, `vsl:25`, `vsl:50`, `vsl:75`, `vsl:completed` |
 | VSL offer reached | Player currentTime >= `NEXT_PUBLIC_VSL_OFFER_AT` | Verified only after the timestamp is configured | `vsl:offer-reached` |
-| Webinar registered / attended / watch / offer / no-show | Signed `/api/webhooks/zoom` | Verified Zoom webhook | `webinar:*` tags and `webinar:watch-minutes` |
+| Weekly session registered / attended / watch / offer / no-show | Signed `/api/webhooks/zoom` meeting events | Verified Zoom webhook | `webinar:*` tags and `webinar:watch-minutes` |
 | VIP purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `funnel:closed-won`, `client:vip-onboarding`, `Active Community Member` (105), `sales_won=won`, collected revenue |
 | Live Trade Room purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `purchase:ltr`, `Active Community Member` (105) |
 | Basics purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `purchase:basics` only |
@@ -146,6 +146,7 @@ New:
 - `INTERNAL_EVENTS_SECRET`
 - `WEBINAR_WEBHOOK_SECRET` (legacy generic webinar receiver only)
 - `ZOOM_WEBHOOK_SECRET_TOKEN`
+- `ZOOM_MEETING_ID` (the recurring Sunday meeting id; events for any other meeting are ignored)
 - `WEBINAR_OFFER_AT_MINUTES`
 - `WEBINAR_REGISTRATION_URL`
 - `WEBINAR_REPLAY_URL`
@@ -221,14 +222,15 @@ For preview testing, replace the host with the preview URL.
 ### Zoom Marketplace webhook-only app
 
 1. Open Zoom Marketplace → Develop → Build App → Webhook Only.
-2. Name it `WVA webinar tracking`. Copy the Secret Token into `ZOOM_WEBHOOK_SECRET_TOKEN`.
+2. Name it `WVA weekly meeting tracking`. Copy the Secret Token into `ZOOM_WEBHOOK_SECRET_TOKEN`.
 3. Add the event notification endpoint URL above.
-4. Subscribe to `webinar.registration_created`, `webinar.participant_joined`, `webinar.participant_left`, and `webinar.ended`.
+4. Subscribe to `meeting.registration_created`, `meeting.participant_joined`, `meeting.participant_left`, and `meeting.ended`.
 5. Save. Zoom sends `endpoint.url_validation`. The handler returns `plainToken` and `encryptedToken` (HMAC SHA256 of the plain token).
 6. Every later event must include `x-zm-signature` and `x-zm-request-timestamp`. The signed message is `v0:{timestamp}:{raw body}`.
-7. Require webinar registration so participant events include the registrant email. Zoom often omits email for guests who are not on the host account; those events are ignored and logged by the missing-email path.
-8. Set `WEBINAR_OFFER_AT_MINUTES` to the minute the offer starts. Registration and replay links stay in `WEBINAR_REGISTRATION_URL` and `WEBINAR_REPLAY_URL` until the real pages exist.
-9. Recurring Sunday sessions share a webinar id. Registration stores `webinar_session_id` and `webinar_occurrence_id`. `webinar.ended` tags only registrants whose occurrence matches.
+7. Set `ZOOM_MEETING_ID` to the recurring Sunday meeting id. Events for any other meeting id are ignored.
+8. Require meeting registration. Participant join and leave matching needs the registrant to join with the registered email. The handler uses `participant.email` when Zoom includes it, then `participant.registrant_id` stored at registration, and falls back to email. Zoom often leaves `email` empty for guests who are not logged into the host account.
+9. Set `WEBINAR_OFFER_AT_MINUTES` to the minute the offer starts. Registration and replay links stay in `WEBINAR_REGISTRATION_URL` and `WEBINAR_REPLAY_URL` until the real pages exist.
+10. Recurring Sunday sessions share a meeting id. Registration stores `webinar_session_id` and `webinar_occurrence_id`. Join, leave, and `meeting.ended` match that meeting id plus occurrence id, UUID, or start time so weekly occurrences stay distinct. Use a registration type that returns the occurrence, not register-once-attend-any.
 
 Sample validation body:
 
@@ -239,7 +241,7 @@ Sample validation body:
 Sample registration body:
 
 ```json
-{"event":"webinar.registration_created","event_ts":1798500000000,"payload":{"object":{"id":"123456789","uuid":"abc","start_time":"2027-01-03T01:00:00Z","registrant":{"email":"pat@example.com","first_name":"Pat","last_name":"Lee"}}}}
+{"event":"meeting.registration_created","event_ts":1798500000000,"payload":{"object":{"id":"123456789","uuid":"abc","start_time":"2027-01-03T01:00:00Z","occurrences":[{"occurrence_id":"sun-1","start_time":"2027-01-03T01:00:00Z"}],"registrant":{"id":"reg_1","email":"pat@example.com","first_name":"Pat","last_name":"Lee"}}}}
 ```
 
 ### Whop webhook
@@ -271,14 +273,15 @@ Missing opportunity statuses fail softly with a log. There is no Call Attended o
 ### Test plan
 
 1. POST the Zoom validation body and confirm the HMAC response.
-2. Sign a registration event and confirm tag 127 plus session fields.
-3. Sign join and leave events and confirm watch minutes accumulate in field 3.
-4. End the webinar and confirm no-show, left-before-offer, or offer-reached.
+2. Sign a `meeting.registration_created` event for `ZOOM_MEETING_ID` and confirm tag 127 plus session fields.
+3. Sign meeting join and leave events and confirm watch minutes accumulate in field 3.
+4. End the meeting and confirm no-show, left-before-offer, or offer-reached.
 5. Replay the same Zoom `event_ts` and confirm no second minute increment.
 6. Sign a Whop VIP `payment.succeeded` and confirm tags 118, 133, and 105, `sales_won`, collected revenue, and one won opportunity at that amount.
 7. Replay the same payment id, then send the matching membership event, and confirm one won opportunity and one onboarding tag.
 8. Submit the same application email twice and confirm Close still has one lead.
 9. Confirm an unsubscribed contact stays unsubscribed after an application and a Calendly event.
 10. Force a downstream write failure and confirm the handler returns 5xx.
-11. End two occurrences of the same webinar id and confirm they do not cross-tag.
+11. End two occurrences of the same meeting id and confirm they do not cross-tag.
+13. Sign a meeting event for a different meeting id and confirm it is ignored.
 12. Confirm `first_funnel` is not overwritten when a later event writes `last_funnel`.

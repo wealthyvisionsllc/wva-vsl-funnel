@@ -4,8 +4,10 @@ import {
   collectedWhopAmount,
   lastTouchFunnel,
   rollingIds,
+  isConfiguredZoomMeeting,
   sameWebinarSession,
   whopRevenue,
+  zoomSession,
 } from "../lib/funnel-events.ts";
 import { addToFunnelList, recordContact, setFields } from "../lib/activecampaign.ts";
 import { handleWhopEvent } from "../lib/whop.ts";
@@ -143,7 +145,26 @@ test("VIP closed-won skips a second opportunity when Close already has a won dea
   );
 });
 
-test("webinar end matching requires the same occurrence", () => {
+test("Zoom meeting events ignore any meeting id that is not ZOOM_MEETING_ID", async () => {
+  process.env.ZOOM_MEETING_ID = "900001";
+  assert.equal(isConfiguredZoomMeeting("900001"), true);
+  assert.equal(isConfiguredZoomMeeting("900002"), false);
+  assert.deepEqual(zoomSession({ id: 900001, uuid: "uuid-a", occurrences: [{ occurrence_id: "sun-a", start_time: "2027-01-03T01:00:00Z" }] }), {
+    sessionId: "900001",
+    occurrenceId: "sun-a",
+    scheduledOccurrenceId: "sun-a",
+    uuid: "uuid-a",
+    sessionDate: "2027-01-03T01:00:00Z",
+  });
+  assert.deepEqual(await handleZoomEvent({ event: "meeting.ended", payload: { object: { id: "900002", uuid: "other" } } }), {
+    ignored: "other-meeting",
+  });
+  assert.deepEqual(await handleZoomEvent({ event: "webinar.ended", payload: { object: { id: "900001" } } }), {
+    ignored: "unsupported-event",
+  });
+});
+
+test("weekly session matching requires the same meeting occurrence", () => {
   assert.equal(
     sameWebinarSession(
       { webinar_session_id: "111", webinar_occurrence_id: "sun-1" },
@@ -158,11 +179,19 @@ test("webinar end matching requires the same occurrence", () => {
     ),
     false,
   );
+  assert.equal(
+    sameWebinarSession(
+      { webinar_session_id: "111", webinar_occurrence_id: "sun-1", webinar_session_date: "2027-01-03T01:00:00Z" },
+      { sessionId: "111", occurrenceId: "uuid-1", uuid: "uuid-1", sessionDate: "2027-01-03T01:00:00Z" },
+    ),
+    true,
+  );
 });
 
 test("Zoom ended does not tag a registrant from another occurrence", async (t) => {
   acEnv();
   process.env.WEBINAR_OFFER_AT_MINUTES = "75";
+  process.env.ZOOM_MEETING_ID = "111";
   const tagged = [];
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
     if (String(url).includes("/contacts?tagid="))
@@ -195,9 +224,59 @@ test("Zoom ended does not tag a registrant from another occurrence", async (t) =
     return Response.json({ contact: { id: "21" } });
   });
   await handleZoomEvent({
-    event: "webinar.ended",
+    event: "meeting.ended",
     payload: { object: { id: "111", occurrence_id: "sun-1", start_time: "2027-01-03T01:00:00Z" } },
   });
   assert.equal(tagged.length, 1);
   assert.equal(tagged[0].contactTag.contact, "21");
+});
+
+test("meeting join can match a registrant by registrant_id when email is empty", async (t) => {
+  acEnv();
+  process.env.ZOOM_MEETING_ID = "900001";
+  const synced = [];
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    if (String(url).includes("/contacts?tagid="))
+      return Response.json({ contacts: [{ id: "31", email: "wva-test+regid@wealthyvisions.com" }] });
+    if (String(url).includes("/fields?"))
+      return Response.json({ fields: [{ id: "42", title: "webinar_registrant_id" }] });
+    if (String(url).includes("/contacts/31/fieldValues"))
+      return Response.json({
+        fieldValues: [
+          { field: "23", value: "900001" },
+          { field: "27", value: "sun-a" },
+          { field: "42", value: "reg_1" },
+        ],
+      });
+    if (String(url).includes("/contacts?") && String(url).includes("email="))
+      return Response.json({ contacts: [{ id: "31", email: "wva-test+regid@wealthyvisions.com" }] });
+    if (String(url).includes("/contact/sync")) {
+      synced.push(JSON.parse(options.body).contact.email);
+      return Response.json({ contact: { id: "31" } });
+    }
+    if (String(url).includes("/fieldValues") && (!options.method || options.method === "GET"))
+      return Response.json({
+        fieldValues: [
+          { field: "23", value: "900001" },
+          { field: "27", value: "sun-a" },
+        ],
+      });
+    if (String(url).includes("api.close.com") && String(url).includes("/lead/?"))
+      return Response.json({ data: [{ id: "lead_reg", contacts: [{ emails: [{ email: "wva-test+regid@wealthyvisions.com" }] }] }] });
+    return Response.json({ id: "lead_reg", contact: { id: "31" } });
+  });
+  const result = await handleZoomEvent({
+    event: "meeting.participant_joined",
+    event_ts: 1,
+    payload: {
+      object: {
+        id: "900001",
+        uuid: "uuid-a",
+        start_time: "2027-01-03T01:00:00Z",
+        participant: { email: "", registrant_id: "reg_1", user_name: "TEST", join_time: "2027-01-03T01:00:00Z" },
+      },
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(synced.includes("wva-test+regid@wealthyvisions.com"), true);
 });
