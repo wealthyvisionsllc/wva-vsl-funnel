@@ -61,6 +61,10 @@ export async function POST(request: Request) {
     phone: parsed.data.phone,
     funnel: attribution.funnel === "webinar" ? "webinar" : "vsl",
     source: attribution.last?.utm_source || attribution.first?.utm_source || "vsl",
+    fields: {
+      "Application Status": "started",
+      "Follow-up Consent": "yes",
+    },
   });
   const response = NextResponse.json({ ok: true });
   response.cookies.set(identityCookie.name, encodeIdentity(email, parsed.data.firstName), identityCookie.options);

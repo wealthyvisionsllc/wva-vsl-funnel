@@ -58,6 +58,9 @@ export const TAG_IDS: Record<string, string> = {
   "webinar:attended": "128",
   "webinar:offer-reached": "129",
   "webinar:replay-watched": "130",
+  "webinar:no-show": "131",
+  "webinar:left-before-offer": "132",
+  "client:vip-onboarding": "133",
 };
 
 export const FIELDS = {
@@ -93,6 +96,8 @@ export const FIELDS = {
   webinarSessionId: "webinar_session_id",
   webinarOccurrenceId: "webinar_occurrence_id",
   webinarSessionDate: "webinar_session_date",
+  webinarRegistrationUrl: "webinar_registration_url",
+  webinarReplayUrl: "webinar_replay_url",
   webinarJoinTime: "webinar_join_time",
   webinarLeaveTime: "webinar_leave_time",
   webinarProcessed: "webinar_processed_events",
@@ -122,6 +127,16 @@ export const FIELD_IDS: Record<string, string> = {
   call_booked_datetime: "20",
   call_reschedule_url: "21",
   call_cancel_url: "22",
+  webinar_session_id: "23",
+  webinar_session_date: "24",
+  webinar_registration_url: "25",
+  webinar_replay_url: "26",
+  webinar_occurrence_id: "27",
+  webinar_join_time: "28",
+  webinar_leave_time: "29",
+  webinar_processed_events: "30",
+  whop_processed_ids: "31",
+  sales_won: "32",
 };
 
 export const FIRST_TOUCH_FIELDS = [
@@ -287,6 +302,9 @@ export function mapCalendlyEvent(
       fields: Record<string, string>;
       verified: true;
       opportunity: "booked" | "canceled" | "no-show" | "rescheduled";
+      eventUri: string;
+      inviteeUri: string;
+      startTime: string;
     } {
   if (!payload?.email) return { ignore: true, reason: "missing-email" };
   if (!isStrategyCall(payload, configuredUri)) return { ignore: true, reason: "other-event-type" };
@@ -303,6 +321,9 @@ export function mapCalendlyEvent(
       fields,
       verified: true,
       opportunity: payload.rescheduled ? "rescheduled" : "booked",
+      eventUri: payload.scheduled_event?.uri || "",
+      inviteeUri: payload.uri || "",
+      startTime: payload.scheduled_event?.start_time || "",
     };
   }
   if (event === "invitee.canceled") {
@@ -314,6 +335,9 @@ export function mapCalendlyEvent(
       fields,
       verified: true,
       opportunity: payload.rescheduled ? "rescheduled" : "canceled",
+      eventUri: payload.scheduled_event?.uri || "",
+      inviteeUri: payload.uri || "",
+      startTime: payload.scheduled_event?.start_time || "",
     };
   }
   if (event === "invitee_no_show.created") {
@@ -325,6 +349,9 @@ export function mapCalendlyEvent(
       fields,
       verified: true,
       opportunity: "no-show",
+      eventUri: payload.scheduled_event?.uri || "",
+      inviteeUri: payload.uri || "",
+      startTime: payload.scheduled_event?.start_time || "",
     };
   }
   return { ignore: true, reason: "unsupported-event" };

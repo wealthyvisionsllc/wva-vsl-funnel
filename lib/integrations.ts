@@ -50,8 +50,31 @@ async function close(lead: Lead) {
     funnel: "vsl",
     source: lead.utm.utm_source || "vsl",
     required: true,
+    fields: {
+      "Application Status": "completed",
+      "Qualification Result": lead.qualified ? "qualified" : "disqualified",
+      "Follow-up Consent": lead.followUp ? "yes" : "no",
+      "Trading Experience": lead.experience,
+      "Trading Challenge": lead.challenge,
+      Commitment: lead.commitment,
+      "Daily Time": lead.time,
+      "Monthly Income": lead.income,
+      "Start Timeline": lead.timeline,
+      "Contact Consent": lead.consent ? "yes" : "no",
+      "Email Marketing Consent": lead.marketing ? "yes" : "no",
+    },
   });
   if (!id) throw new Error("Close lead upsert failed");
+  if (lead.qualified) {
+    const { upsertOpportunity } = await import("./close");
+    await upsertOpportunity({
+      leadId: id,
+      kind: "qualified",
+      funnel: "vsl",
+      source: lead.utm.utm_source || "vsl",
+      utm: lead.utm,
+    });
+  }
   return id;
 }
 

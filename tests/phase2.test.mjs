@@ -43,6 +43,9 @@ test("Zoom attendance math and offer timing", () => {
   assert.equal(minutesBetween("2026-12-27T01:00:00Z", "2026-12-27T01:45:00Z"), 45);
   assert.equal(reachedOffer("2026-12-27T01:00:00Z", "2026-12-27T01:39:00Z", 40), false);
   assert.equal(reachedOffer("2026-12-27T01:00:00Z", "2026-12-27T01:40:00Z", 40), true);
+  assert.equal(reachedOffer("2026-12-27T01:00:00Z", "2026-12-27T02:20:00Z", 0), false);
+  assert.equal(reachedOffer("2026-12-27T01:00:00Z", "2026-12-27T02:14:00Z", 75), false);
+  assert.equal(reachedOffer("2026-12-27T01:00:00Z", "2026-12-27T02:15:00Z", 75), true);
 });
 
 test("Whop product classification ignores ICE and flags VIP", () => {

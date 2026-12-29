@@ -146,7 +146,9 @@ New:
 - `WHOP_WEBHOOK_SECRET`
 - `CLOSE_PIPELINE_ID` (defaults to Closer `pipe_4qcXoY5sL8OHBPosEHqveJ`)
 - `CLOSE_OPP_BOOKED_STATUS_ID`, `CLOSE_OPP_CANCELED_STATUS_ID`, `CLOSE_OPP_NOSHOW_STATUS_ID`, `CLOSE_OPP_WON_STATUS_ID`, `CLOSE_OPP_LOST_STATUS_ID`
-- `CLOSE_OPP_ATTENDED_STATUS_ID` (no attended status exists yet; missing status is logged and skipped)
+- `CLOSE_OPP_QUALIFIED_STATUS_ID` (defaults to Application Qualified)
+- `CLOSE_OPP_ATTENDED_STATUS_ID` (defaults to Call Attended)
+- `WEBINAR_OFFER_AT_MINUTES` (Preview is set to 75. If unset, offer and left-before-offer tags are skipped)
 - `CLOSE_CUSTOMER_STATUS_ID` (defaults to CUSTOMER)
 - `NEXT_PUBLIC_AC_TRACKING_ACCOUNT` (site-tracking account id from ActiveCampaign Settings → Tracking)
 - `NEXT_PUBLIC_VSL_OFFER_AT` (seconds from the start of the VSL when the offer appears)

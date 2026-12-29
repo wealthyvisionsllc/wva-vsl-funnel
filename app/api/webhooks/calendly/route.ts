@@ -36,12 +36,13 @@ export async function POST(request: Request) {
     subscribe: true,
   });
   const leadId = await upsertLead({ email, name: mapped.name, source: "calendly" });
-  if (leadId && mapped.opportunity !== "canceled")
+  if (leadId)
     await upsertOpportunity({
       leadId,
-      kind: mapped.opportunity === "no-show" ? "no-show" : "booked",
+      kind: mapped.opportunity === "canceled" ? "canceled" : mapped.opportunity === "no-show" ? "no-show" : "booked",
+      calendlyEventUri: mapped.eventUri,
+      calendlyInviteeUri: mapped.inviteeUri,
+      appointmentTime: mapped.startTime,
     });
-  else if (leadId && mapped.opportunity === "canceled")
-    await upsertOpportunity({ leadId, kind: "canceled" });
   return Response.json({ ok: true });
 }

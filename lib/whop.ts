@@ -77,6 +77,10 @@ export async function handleWhopEvent(event: WhopEvent) {
       kind: "won",
       valueCents: 249900,
       note: `VIP Group Coaching · funnel ${funnel}`,
+      funnel,
+      source: funnel,
+      whopPaymentId: data.id || "",
+      whopProductId: productOf(data).productId,
     });
   return { ok: true, product: "vip" };
 }
