@@ -183,6 +183,7 @@ const events = {
   page_view: "PageView",
   cta_click: "CTA_Click",
   vsl_progress: "VSL_Progress",
+  replay_progress: "Replay_Progress",
   application_start: "Application_Start",
   application_submit: "Lead",
   appointment_confirmed: "Schedule",

@@ -149,7 +149,11 @@ New:
 - `ZOOM_MEETING_ID` (the recurring Sunday meeting id; events for any other meeting are ignored)
 - `WEBINAR_OFFER_AT_MINUTES`
 - `WEBINAR_REGISTRATION_URL`
-- `WEBINAR_REPLAY_URL`
+- `WEBINAR_REPLAY_URL` — set this to `https://go.wealthyvisions.com/replay`
+- `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` — Server-to-Server OAuth app used only to download cloud recordings
+- `BLOB_READ_WRITE_TOKEN` — created when a Vercel Blob store is connected to this project
+- `REPLAY_OFFER_AT` — seconds into the replay when the mentorship CTA appears, used when the recording is shorter than `WEBINAR_OFFER_AT_MINUTES`
+- `REPLAY_LINK_SECRET` — optional; signs `/replay?t=` links. Falls back to `INTERNAL_EVENTS_SECRET`
 - `WHOP_WEBHOOK_SECRET`
 - `CLOSE_PIPELINE_ID` (defaults to Closer `pipe_4qcXoY5sL8OHBPosEHqveJ`)
 - `CLOSE_OPP_BOOKED_STATUS_ID`, `CLOSE_OPP_CANCELED_STATUS_ID`, `CLOSE_OPP_NOSHOW_STATUS_ID`, `CLOSE_OPP_WON_STATUS_ID`, `CLOSE_OPP_LOST_STATUS_ID`
@@ -224,12 +228,12 @@ For preview testing, replace the host with the preview URL.
 1. Open Zoom Marketplace → Develop → Build App → Webhook Only.
 2. Name it `WVA weekly meeting tracking`. Copy the Secret Token into `ZOOM_WEBHOOK_SECRET_TOKEN`.
 3. Add the event notification endpoint URL above.
-4. Subscribe to `meeting.registration_created`, `meeting.participant_joined`, `meeting.participant_left`, and `meeting.ended`.
+4. Subscribe to `meeting.registration_created`, `meeting.participant_joined`, `meeting.participant_left`, `meeting.ended`, and `recording.completed`.
 5. Save. Zoom sends `endpoint.url_validation`. The handler returns `plainToken` and `encryptedToken` (HMAC SHA256 of the plain token).
 6. Every later event must include `x-zm-signature` and `x-zm-request-timestamp`. The signed message is `v0:{timestamp}:{raw body}`.
 7. Set `ZOOM_MEETING_ID` to the recurring Sunday meeting id. Events for any other meeting id are ignored.
 8. Require meeting registration. Participant join and leave matching needs the registrant to join with the registered email. The handler uses `participant.email` when Zoom includes it, then `participant.registrant_id` stored at registration, and falls back to email. Zoom often leaves `email` empty for guests who are not logged into the host account.
-9. Set `WEBINAR_OFFER_AT_MINUTES` to the minute the offer starts. Registration and replay links stay in `WEBINAR_REGISTRATION_URL` and `WEBINAR_REPLAY_URL` until the real pages exist.
+9. Set `WEBINAR_OFFER_AT_MINUTES` to the minute the offer starts. Set `WEBINAR_REPLAY_URL` to `https://go.wealthyvisions.com/replay`.
 10. Recurring Sunday sessions share a meeting id. Registration stores `webinar_session_id` and `webinar_occurrence_id`. Join, leave, and `meeting.ended` match that meeting id plus occurrence id, UUID, or start time so weekly occurrences stay distinct. Use a registration type that returns the occurrence, not register-once-attend-any.
 
 Sample validation body:
@@ -243,6 +247,44 @@ Sample registration body:
 ```json
 {"event":"meeting.registration_created","event_ts":1798500000000,"payload":{"object":{"id":"123456789","uuid":"abc","start_time":"2027-01-03T01:00:00Z","occurrences":[{"occurrence_id":"sun-1","start_time":"2027-01-03T01:00:00Z"}],"registrant":{"id":"reg_1","email":"pat@example.com","first_name":"Pat","last_name":"Lee"}}}}
 ```
+
+### Zoom Server-to-Server app for replay downloads
+
+The webhook-only app cannot download recordings. Create a second app:
+
+1. Zoom Marketplace → Develop → Build App → Server-to-Server OAuth.
+2. Name it `WVA weekly replay download`.
+3. Add scopes:
+   - `cloud_recording:read:list_recording_files:admin` (cloud recording read)
+   - `cloud_recording:read:recording:admin` if Zoom lists it separately
+   - an account settings read scope, such as `account:read:settings:admin`, so the health check can confirm cloud recording is on
+4. Activate the app. Copy Account ID, Client ID, and Client Secret into `ZOOM_ACCOUNT_ID`, `ZOOM_CLIENT_ID`, and `ZOOM_CLIENT_SECRET`.
+5. In Zoom Settings → Recording, turn on **Cloud recording**. Turn on automatic recording for the Sunday meeting if the replay should appear without a manual start.
+6. Leave cloud recording share links unused. The site downloads `download_url` with the OAuth `download_access_token` or access token, including when sharing requires a passcode or authenticated users.
+7. Create a Vercel Blob store, connect it to this project, and confirm `BLOB_READ_WRITE_TOKEN` is present on Preview and Production. Do this in the Vercel dashboard; creating the store is a billing action.
+8. Check permissions without printing secrets:
+
+```bash
+curl -H "x-wva-internal-secret: $INTERNAL_EVENTS_SECRET" \
+  "https://go.wealthyvisions.com/api/internal/replays?check=1"
+```
+
+The response reports whether the OAuth token, cloud recording read scope, cloud recording setting, and recording-list permission passed. A 401, 403, or missing scope keeps the previous replay, logs `[REPLAY_PERMISSION]`, and returns 5xx so Zoom retries. A recording that is not processed yet also keeps the previous replay and returns 5xx.
+
+`GET /api/internal/replays` lists every stored recording. `POST` with `{"currentId":"..."}` sets which one `/replay` shows.
+
+### Replay page and tags
+
+`/replay` is the permanent URL for every email. A page visit is not a watch. Started writes tag 130 `webinar:replay-watched`. Later milestones write `replay:25` (136), `replay:50` (137), `replay:75` (138), `replay:offer-reached` (139), `replay:completed` (140), and `replay:cta-clicked` (141). Identified viewers also update watch minutes, session id, session date, and `last_funnel=webinar`. `first_*` fields stay write-once. Replay tracking never re-subscribes an unsubscribed contact.
+
+Prefer `/replay?t=` signed links. ActiveCampaign can also send `/replay?e=%EMAIL%`; the page removes that parameter from the address bar. Anonymous viewers get analytics events only.
+
+Sequence mapping:
+
+- WEB-1 exits when `webinar:replay-watched` (130) is added.
+- WEB-2 exits when `webinar:replay-watched` (130) is added.
+- WEB-4 starts when `webinar:replay-watched` (130) is added. `replay:offer-reached` (139) is the verified offer milestone for reporting; WEB-4 entry stays on tag 130 unless the sequence spec is updated.
+- Contacts tagged 105, 118, or 133 can still receive replay tags. The sequence spec suppresses WEB-1, WEB-2, and WEB-4 for those tags, so tracking does not enroll them.
 
 ### Whop webhook
 
