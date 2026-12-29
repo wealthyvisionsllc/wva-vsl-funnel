@@ -1,5 +1,7 @@
 import { recordContact } from "@/lib/activecampaign";
+import { upsertLead, upsertOpportunity } from "@/lib/close";
 import { mapCalendlyEvent } from "@/lib/funnel-events";
+import { normalizeEmail } from "@/lib/identity-key";
 import { verifyCalendlySignature } from "@/lib/signing";
 
 export async function POST(request: Request) {
@@ -24,13 +26,22 @@ export async function POST(request: Request) {
   );
   if (mapped.ignore) return Response.json({ ok: true, ignored: mapped.reason });
   const [firstName, ...rest] = mapped.name.split(/\s+/);
+  const email = normalizeEmail(mapped.email);
   await recordContact({
-    email: mapped.email,
+    email,
     firstName,
     lastName: rest.join(" "),
     tags: mapped.tags,
     fields: mapped.fields,
     subscribe: true,
   });
+  const leadId = await upsertLead({ email, name: mapped.name, source: "calendly" });
+  if (leadId && mapped.opportunity !== "canceled")
+    await upsertOpportunity({
+      leadId,
+      kind: mapped.opportunity === "no-show" ? "no-show" : "booked",
+    });
+  else if (leadId && mapped.opportunity === "canceled")
+    await upsertOpportunity({ leadId, kind: "canceled" });
   return Response.json({ ok: true });
 }

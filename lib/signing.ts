@@ -27,3 +27,40 @@ export function verifyHmac(raw: string, signature: string | null, secret: string
   const expected = createHmac("sha256", secret).update(raw).digest("hex");
   return safeEqual(expected, signature.replace(/^sha256=/, ""));
 }
+
+export function zoomValidationResponse(plainToken: string, secret: string) {
+  return {
+    plainToken,
+    encryptedToken: createHmac("sha256", secret).update(plainToken).digest("hex"),
+  };
+}
+
+export function verifyZoomSignature(
+  raw: string,
+  signature: string | null,
+  timestamp: string | null,
+  secret: string,
+  now = Date.now(),
+) {
+  if (!signature || !timestamp || !secret) return false;
+  if (Math.abs(now / 1000 - Number(timestamp)) > 300) return false;
+  const expected = `v0=${createHmac("sha256", secret).update(`v0:${timestamp}:${raw}`).digest("hex")}`;
+  return safeEqual(expected, signature);
+}
+
+export function verifyWhopSignature(
+  raw: string,
+  headers: { id: string | null; timestamp: string | null; signature: string | null },
+  secret: string,
+  now = Date.now(),
+) {
+  if (!headers.id || !headers.timestamp || !headers.signature || !secret) return false;
+  if (Math.abs(now / 1000 - Number(headers.timestamp)) > 300) return false;
+  const expected = createHmac("sha256", secret)
+    .update(`${headers.id}.${headers.timestamp}.${raw}`)
+    .digest("base64");
+  return headers.signature.split(" ").some((part) => {
+    const value = part.startsWith("v1,") ? part.slice(3) : part;
+    return safeEqual(expected, value);
+  });
+}

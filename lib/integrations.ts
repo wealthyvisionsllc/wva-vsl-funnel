@@ -1,7 +1,9 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import type { Application } from "./assessment";
 import { recordContact } from "./activecampaign";
+import { upsertLead } from "./close";
 import { answerFields, applicationTags, attributionFields, cleanUtm } from "./funnel-events";
+import { normalizeEmail } from "./identity-key";
 
 type Lead = Omit<Application, "website" | "token"> & {
   qualified: boolean;
@@ -21,7 +23,7 @@ async function post(url: string, payload: unknown, headers: Record<string, strin
   return response;
 }
 
-async function close(lead: Lead, key: string) {
+async function close(lead: Lead) {
   const description = [
     `WVA strategy call · ${lead.qualified ? "Qualified lead" : "Unqualified lead"}`,
     `Submitted: ${lead.submittedAt}`,
@@ -39,25 +41,18 @@ async function close(lead: Lead, key: string) {
   const status = lead.qualified
     ? process.env.CLOSE_QUALIFIED_STATUS_ID
     : process.env.CLOSE_UNQUALIFIED_STATUS_ID;
-  const result = await post(
-    "https://api.close.com/api/v1/lead/",
-    {
-      name: lead.name,
-      description,
-      ...(status ? { status_id: status } : {}),
-      contacts: [
-        {
-          name: lead.name,
-          emails: [{ email: lead.email, type: "home" }],
-          phones: [{ phone: lead.phone, type: "mobile" }],
-        },
-      ],
-    },
-    { Authorization: `Basic ${Buffer.from(key + ":").toString("base64")}` },
-  );
-  const { id } = await result.json();
-  if (!id) throw new Error("Missing Close lead ID");
-  return id as string;
+  const id = await upsertLead({
+    email: normalizeEmail(lead.email),
+    name: lead.name,
+    phone: lead.phone,
+    description,
+    statusId: status,
+    funnel: "vsl",
+    source: lead.utm.utm_source || "vsl",
+    required: true,
+  });
+  if (!id) throw new Error("Close lead upsert failed");
+  return id;
 }
 
 async function subscribe(lead: Lead) {
@@ -103,7 +98,7 @@ export async function saveApplication(data: Application, qualified: boolean) {
   }
   let leadId = "webhook";
   if (CLOSE_API_KEY) {
-    leadId = await close(lead, CLOSE_API_KEY);
+    leadId = await close(lead);
   } else if (CRM_WEBHOOK_URL) {
     await post(
       CRM_WEBHOOK_URL,

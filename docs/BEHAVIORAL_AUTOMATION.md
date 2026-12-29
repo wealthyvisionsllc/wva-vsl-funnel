@@ -18,7 +18,7 @@ This document is the implementation map for the VSL funnel at `https://go.wealth
 | Funnel | Label | Status |
 | --- | --- | --- |
 | Evergreen VSL | `vsl` | Live site |
-| Weekly live webinar | `webinar` | Placeholder webhook only |
+| Weekly live webinar | `webinar` | Zoom, Sundays 8 PM ET |
 
 Both funnels write to the same ActiveCampaign contact record and the same sales tags.
 
@@ -41,7 +41,8 @@ Both funnels write to the same ActiveCampaign contact record and the same sales 
 | VSL visited | Identifiable homepage visit only | Verified visit, not a watch | `vsl:visited` |
 | VSL started / 25 / 50 / 75 / completed | Player play and timeupdate events | Verified watch | `vsl:started`, `vsl:25`, `vsl:50`, `vsl:75`, `vsl:completed` |
 | VSL offer reached | Player currentTime >= `NEXT_PUBLIC_VSL_OFFER_AT` | Verified only after the timestamp is configured | `vsl:offer-reached` |
-| Webinar registered / attended / watch / offer / replay | Signed `/api/webhooks/webinar` | Verified once a platform is connected | `webinar:*` tags and `WVA Webinar Watch Minutes` |
+| Webinar registered / attended / watch / offer / no-show | Signed `/api/webhooks/zoom` | Verified Zoom webhook | `webinar:*` tags and `webinar:watch-minutes` |
+| VIP purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `funnel:closed-won`, `client:vip-onboarding`, `sales_won=won` |
 
 A page visit alone never writes a VSL watch tag. Anonymous watch milestones stay in `localStorage` (`wva:vsl`) and attach after the visitor becomes identifiable.
 
@@ -71,15 +72,35 @@ Priority: enrolled / closed won exits every acquisition sequence. A booked call 
 
 ## Custom fields
 
-Created on demand by name if missing:
+The code writes the ActiveCampaign titles that already exist:
 
-- First/last touch: `WVA First Touch Source/Medium/Campaign/Content/Term`, `WVA Last Touch Source/Medium/Campaign/Content/Term`
-- `WVA Referrer`, `WVA Landing Page`, `WVA Funnel`
-- Answers: `WVA Experience`, `WVA Challenge`, `WVA Commitment`, `WVA Goals`, `WVA Daily Time`, `WVA Monthly Income`, `WVA Investment Readiness`, `WVA Start Timing`
-- Call: `WVA Call Start`, `WVA Call Cancel URL`, `WVA Call Reschedule URL`
-- `WVA VSL Percent`, `WVA Webinar Watch Minutes`, `WVA Revenue`
+- Field 3 `webinar:watch-minutes`
+- Fields 4–11 first touch: `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_content`, `first_utm_term`, `first_referrer`, `first_landing_page`, `first_funnel`
+- Fields 12–19 last touch: `last_utm_source`, `last_utm_medium`, `last_utm_campaign`, `last_utm_content`, `last_utm_term`, `last_referrer`, `last_landing_page`, `last_funnel`
+- Fields 20–22: `call_booked_datetime`, `call_reschedule_url`, `call_cancel_url`
+- Answers still use `WVA Experience`, `WVA Challenge`, `WVA Commitment`, `WVA Goals`, `WVA Daily Time`, `WVA Monthly Income`, `WVA Investment Readiness`, and `WVA Start Timing`
 
-First-touch fields are written only when empty.
+Create these before launch if they are still missing. The code will create a text field by title only when ActiveCampaign is configured and the title is absent:
+
+- `webinar_session_id`, `webinar_occurrence_id`, `webinar_session_date`
+- `webinar_join_time`, `webinar_leave_time`, `webinar_processed_events`
+- `whop_processed_ids`, `sales_won`
+- Application answers and `WVA VSL Percent`, `WVA Revenue` if those titles are still used
+
+`first_funnel` is written only when empty. `last_funnel` updates on later funnel events.
+
+## Tags that still need to be created
+
+Existing IDs used directly: `webinar:registered` 127, `webinar:attended` 128, `webinar:offer-reached` 129, `funnel:closed-won` 118.
+
+Create before launch:
+
+- `webinar:no-show`
+- `webinar:left-before-offer`
+- `client:vip-onboarding`
+- `purchase:basics` and `purchase:ltr` (optional low-ticket markers)
+
+`sales_won=won` is the exit marker for acquisition and sales automations.
 
 ## Reporting
 
@@ -117,7 +138,16 @@ New:
 - `CALENDLY_WEBHOOK_SIGNING_KEY`
 - `CALENDLY_EVENT_TYPE_URI` (optional; otherwise the handler matches `WVA Trading Strategy Call`)
 - `INTERNAL_EVENTS_SECRET`
-- `WEBINAR_WEBHOOK_SECRET`
+- `WEBINAR_WEBHOOK_SECRET` (legacy generic webinar receiver only)
+- `ZOOM_WEBHOOK_SECRET_TOKEN`
+- `WEBINAR_OFFER_AT_MINUTES`
+- `WEBINAR_REGISTRATION_URL`
+- `WEBINAR_REPLAY_URL`
+- `WHOP_WEBHOOK_SECRET`
+- `CLOSE_PIPELINE_ID` (defaults to Closer `pipe_4qcXoY5sL8OHBPosEHqveJ`)
+- `CLOSE_OPP_BOOKED_STATUS_ID`, `CLOSE_OPP_CANCELED_STATUS_ID`, `CLOSE_OPP_NOSHOW_STATUS_ID`, `CLOSE_OPP_WON_STATUS_ID`, `CLOSE_OPP_LOST_STATUS_ID`
+- `CLOSE_OPP_ATTENDED_STATUS_ID` (no attended status exists yet; missing status is logged and skipped)
+- `CLOSE_CUSTOMER_STATUS_ID` (defaults to CUSTOMER)
 - `NEXT_PUBLIC_AC_TRACKING_ACCOUNT` (site-tracking account id from ActiveCampaign Settings → Tracking)
 - `NEXT_PUBLIC_VSL_OFFER_AT` (seconds from the start of the VSL when the offer appears)
 
@@ -169,3 +199,73 @@ curl -X POST https://go.wealthyvisions.com/api/internal/sales \
 10. Site tracking loads only when `NEXT_PUBLIC_AC_TRACKING_ACCOUNT` is set and cookie consent is allowed. Known emails call `vgo('setEmail')`.
 11. Webinar webhook rejects unsigned payloads and maps the normalized events.
 12. Keep every new ActiveCampaign automation inactive until Abel approves launch.
+
+## Phase 2 webhooks
+
+Register these only after the preview is approved. Do not point production Zoom or Whop at the preview until Abel says so.
+
+- Zoom: `https://go.wealthyvisions.com/api/webhooks/zoom`
+- Whop: `https://go.wealthyvisions.com/api/webhooks/whop`
+- Calendly: `https://go.wealthyvisions.com/api/webhooks/calendly`
+
+For preview testing, replace the host with the preview URL.
+
+### Zoom Marketplace webhook-only app
+
+1. Open Zoom Marketplace → Develop → Build App → Webhook Only.
+2. Name it `WVA webinar tracking`. Copy the Secret Token into `ZOOM_WEBHOOK_SECRET_TOKEN`.
+3. Add the event notification endpoint URL above.
+4. Subscribe to `webinar.registration_created`, `webinar.participant_joined`, `webinar.participant_left`, and `webinar.ended`.
+5. Save. Zoom sends `endpoint.url_validation`. The handler returns `plainToken` and `encryptedToken` (HMAC SHA256 of the plain token).
+6. Every later event must include `x-zm-signature` and `x-zm-request-timestamp`. The signed message is `v0:{timestamp}:{raw body}`.
+7. Require webinar registration so participant events include the registrant email. Zoom often omits email for guests who are not on the host account; those events are ignored and logged by the missing-email path.
+8. Set `WEBINAR_OFFER_AT_MINUTES` to the minute the offer starts. Registration and replay links stay in `WEBINAR_REGISTRATION_URL` and `WEBINAR_REPLAY_URL` until the real pages exist.
+
+Sample validation body:
+
+```json
+{"event":"endpoint.url_validation","payload":{"plainToken":"qgg8vlvZRS6UYooatFL8Aw"}}
+```
+
+Sample registration body:
+
+```json
+{"event":"webinar.registration_created","event_ts":1798500000000,"payload":{"object":{"id":"123456789","uuid":"abc","start_time":"2027-01-03T01:00:00Z","registrant":{"email":"pat@example.com","first_name":"Pat","last_name":"Lee"}}}}
+```
+
+### Whop webhook
+
+1. Whop dashboard → Developer → Create webhook.
+2. URL: the Whop endpoint above.
+3. Events: `payment.succeeded` and `membership.activated` (also accept legacy `membership.went_valid`).
+4. Enable `member:email:read` so `customer_email` is present.
+5. Copy the `ws_...` secret into `WHOP_WEBHOOK_SECRET`. Do not strip the prefix.
+6. Signature headers: `webhook-id`, `webhook-timestamp`, `webhook-signature` (`v1,<base64>`). Signed string is `{id}.{timestamp}.{raw body}`.
+
+VIP product `prod_qQEFitREHpuid` marks the contact won. Basics and Live Trade Room only get optional purchase tags. ICE products are ignored.
+
+### Close pipeline
+
+Email, lowercased and trimmed, is the identity key. Writers search `email_address` before creating a lead.
+
+Existing Close fields used when present:
+
+- Lead Source `cf_eS1BmEnHwhaqZP3coq76zdzuhVcZwqQZUMo3VlUGYUu`
+- Funnel Type `cf_oqGE51piWfwZZEgSuN30VvzhnBKQYkEqgnpV7T2voSO` with current choices `Call/App` (VSL) and `Webby` (webinar)
+
+Closer pipeline statuses used by default:
+
+- Call Booked, Lead Cancelled Call, Call No Show, Deal Won, Deal Lost
+
+Missing opportunity statuses fail softly with a log. There is no Call Attended opportunity status yet. Opportunity custom fields for funnel and lead source do not exist; attribution is stored on the lead and in the opportunity note.
+
+### Test plan
+
+1. POST the Zoom validation body and confirm the HMAC response.
+2. Sign a registration event and confirm tag 127 plus session fields.
+3. Sign join and leave events and confirm watch minutes accumulate in field 3.
+4. End the webinar and confirm no-show, left-before-offer, or offer-reached.
+5. Replay the same Zoom `event_ts` and confirm no second minute increment.
+6. Sign a Whop VIP `payment.succeeded` and confirm tag 118, onboarding tag, `sales_won`, and one won opportunity at 2499.
+7. Replay the same payment id and confirm it is ignored.
+8. Submit the same application email twice and confirm Close still has one lead.

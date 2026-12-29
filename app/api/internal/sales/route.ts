@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { recordContact } from "@/lib/activecampaign";
+import { upsertLead, upsertOpportunity } from "@/lib/close";
 import { FIELDS, salesTags } from "@/lib/funnel-events";
 import { fail, readJson } from "@/lib/http";
+import { normalizeEmail } from "@/lib/identity-key";
 import { safeEqual } from "@/lib/signing";
 
 const payload = z.object({
@@ -24,11 +26,20 @@ export async function POST(request: Request) {
   const fields: Record<string, string> = {};
   if (parsed.data.outcome === "won" && typeof parsed.data.revenue === "number")
     fields[FIELDS.revenue] = String(parsed.data.revenue);
+  const email = normalizeEmail(parsed.data.email);
+  if (parsed.data.outcome === "won") fields[FIELDS.wonMarker] = "won";
   await recordContact({
-    email: parsed.data.email,
+    email,
     tags: salesTags(parsed.data.outcome),
     fields,
     subscribe: false,
   });
+  const leadId = await upsertLead({ email, source: "internal-sales" });
+  if (leadId)
+    await upsertOpportunity({
+      leadId,
+      kind: parsed.data.outcome === "attended" ? "attended" : parsed.data.outcome,
+      valueCents: parsed.data.outcome === "won" ? Math.round((parsed.data.revenue || 2499) * 100) : undefined,
+    });
   return Response.json({ ok: true });
 }

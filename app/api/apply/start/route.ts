@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { identity } from "@/lib/assessment";
 import { recordContact } from "@/lib/activecampaign";
+import { upsertLead } from "@/lib/close";
 import { applicationTags, attributionFields, cleanUtm, type Attribution } from "@/lib/funnel-events";
 import { clientIp, fail, limited, readJson, requestOrigin, sameOrigin, verified } from "@/lib/http";
 import { encodeIdentity, identityCookie } from "@/lib/identity";
+import { normalizeEmail } from "@/lib/identity-key";
 
 const start = identity.extend({
   website: z.literal(""),
@@ -43,8 +45,9 @@ export async function POST(request: Request) {
     landingPage: parsed.data.attribution?.landingPage,
     funnel: parsed.data.attribution?.funnel || "vsl",
   };
+  const email = normalizeEmail(parsed.data.email);
   await recordContact({
-    email: parsed.data.email,
+    email,
     firstName: parsed.data.firstName,
     phone: parsed.data.phone,
     tags: applicationTags("started"),
@@ -52,7 +55,14 @@ export async function POST(request: Request) {
     subscribe: true,
     preserveFirstTouch: true,
   });
+  await upsertLead({
+    email,
+    name: parsed.data.firstName,
+    phone: parsed.data.phone,
+    funnel: attribution.funnel === "webinar" ? "webinar" : "vsl",
+    source: attribution.last?.utm_source || attribution.first?.utm_source || "vsl",
+  });
   const response = NextResponse.json({ ok: true });
-  response.cookies.set(identityCookie.name, encodeIdentity(parsed.data.email, parsed.data.firstName), identityCookie.options);
+  response.cookies.set(identityCookie.name, encodeIdentity(email, parsed.data.firstName), identityCookie.options);
   return response;
 }
