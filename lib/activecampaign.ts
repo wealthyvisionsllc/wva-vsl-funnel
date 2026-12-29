@@ -1,3 +1,4 @@
+import { clientTagOnContact, isGuardedMarketingTag, logSkippedTag } from "./client-guard";
 import { FIELD_IDS, FIELDS, FIRST_TOUCH_FIELDS, TAG_IDS } from "./funnel-events";
 import { normalizeEmail } from "./identity-key";
 
@@ -79,11 +80,35 @@ export async function ensureTag(name: string) {
   return tag.id;
 }
 
+export async function contactTagIds(contactId: string) {
+  const data = await ac(`/contacts/${contactId}/contactTags`);
+  const rows = (data.contactTags as { tag?: string }[] | undefined) || [];
+  return rows.map((row) => String(row.tag || "")).filter(Boolean);
+}
+
+export async function marketingTagBlocked(contactId: string, tagId: string, tagName: string) {
+  if (!isGuardedMarketingTag(tagName, tagId)) return false;
+  try {
+    const clientTag = clientTagOnContact(await contactTagIds(contactId));
+    if (!clientTag) return false;
+    logSkippedTag({ contactId, tag: tagName || tagId, reason: "client-tag", clientTag });
+    return true;
+  } catch (error) {
+    logSkippedTag({
+      contactId,
+      tag: tagName || tagId,
+      reason: error instanceof Error ? error.message : "tag-lookup-failed",
+    });
+    return true;
+  }
+}
+
 export async function addTag(contactId: string, name: string) {
   const tag =
     name === "Unqualified lead" && process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID
       ? process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID
       : await ensureTag(name);
+  if (await marketingTagBlocked(contactId, tag, name)) return;
   await ac("/contactTags", {
     method: "POST",
     body: JSON.stringify({ contactTag: { contact: contactId, tag } }),

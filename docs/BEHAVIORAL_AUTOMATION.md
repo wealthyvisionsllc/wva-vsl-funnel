@@ -93,6 +93,12 @@ Fields 4–11 (`first_*`) are write-once: they are set only when empty. Fields 1
 
 Contacts who unsubscribed or bounced from list 8 or master list 3 are never re-subscribed. Tags and fields can still update.
 
+ActiveCampaign automations cannot use If/Else or goal blocks on this plan, so client suppression is enforced in the funnel code. Before a marketing or sales trigger tag is added, the app reads the contact's tags. If the contact has `Active Community Member` (105), `funnel:closed-won` (118), or `client:vip-onboarding` (133), the trigger tag is skipped and `[AC_TAG_SKIP]` is logged. Field updates, Close updates, attribution, and KPI fields still write. If the tag lookup fails, the trigger tag is also skipped and the request still succeeds.
+
+Guarded trigger tags: 120, 121, 125, 127, 128, 129, 131, 132, 141, 142, 108, 111, 112, 102, 113, 114, 116, and 119. Progress tags 122, 123, 124, 126, 109, 107, 110, 115, and 117 are skipped for the same contacts so a client record does not collect partial sequence history. The unqualified nurture automation is not started when tag 102 is skipped.
+
+Tags 118, 133, and 105 are never guarded. A Whop VIP purchase still adds those tags so onboarding can start.
+
 Calendly, Zoom, Whop, webinar, and internal sales handlers return 5xx when an ActiveCampaign or Close write fails after signature verification, so the provider retries. Zoom `endpoint.url_validation` still answers 200. Bad signatures stay 401/4xx. Failures log `[PROVIDER_ERROR]` with `provider`, `eventId`, `step`, and `error`. Zoom and Whop event markers are written only after every write succeeds.
 
 ## Tags that still need to be created
