@@ -1,19 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { identity } from "@/lib/assessment";
 import { recordContact } from "@/lib/activecampaign";
 import { applicationTags, attributionFields, cleanUtm, type Attribution } from "@/lib/funnel-events";
 import { clientIp, fail, limited, readJson, requestOrigin, sameOrigin, verified } from "@/lib/http";
 import { encodeIdentity, identityCookie } from "@/lib/identity";
 
-const start = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(2)
-    .max(100)
-    .regex(/^[^\r\n<>]+$/),
-  email: z.string().trim().max(254).pipe(z.email()),
-  followUp: z.literal(true),
+const start = identity.extend({
   website: z.literal(""),
   token: z.string().max(2048),
   utm: z.record(z.string(), z.string()).optional(),
@@ -36,7 +29,7 @@ export async function POST(request: Request) {
   const parsedBody = await readJson(request);
   if ("error" in parsedBody && parsedBody.error) return parsedBody.error;
   const parsed = start.safeParse(parsedBody.body);
-  if (!parsed.success) return fail(422, "Please enter your first name and a valid email address.");
+  if (!parsed.success) return fail(422, "Please enter your first name, a valid email address, and a valid phone number.");
   try {
     if (!(await verified(parsed.data.token, requestOrigin(request).hostname)))
       return fail(403, "Verification failed. Please try again.");
@@ -53,6 +46,7 @@ export async function POST(request: Request) {
   await recordContact({
     email: parsed.data.email,
     firstName: parsed.data.firstName,
+    phone: parsed.data.phone,
     tags: applicationTags("started"),
     fields: attributionFields(attribution),
     subscribe: true,

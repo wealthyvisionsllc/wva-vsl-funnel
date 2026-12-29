@@ -28,7 +28,8 @@ declare global {
 }
 
 const steps = [
-  { title: "How can we reach you?", schema: identity.and(trading) },
+  { title: "How can we reach you?", schema: identity },
+  { title: "Your trading experience", schema: trading },
   { title: "Your commitment and goals", schema: background },
   { title: "Investment readiness", schema: readiness },
   { title: "Finish your application", schema: contact },
@@ -131,6 +132,7 @@ export default function ApplicationForm() {
       body: JSON.stringify({
         firstName: answers.firstName,
         email: answers.email,
+        phone: answers.phone,
         followUp: answers.followUp,
         website,
         token,
@@ -161,11 +163,6 @@ export default function ApplicationForm() {
         await captureStart(website);
         setBusy(false);
         go(1);
-        void fetch("/api/apply/progress", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stage: "step-2", email: answers.email }),
-        }).catch(() => {});
       } catch (err) {
         setBusy(false);
         setError(err instanceof Error ? err.message : "Network error. Please try again.");
@@ -179,11 +176,11 @@ export default function ApplicationForm() {
     if (!last) {
       const next = step + 1;
       go(next);
-      if (next === 2)
+      if (next === 2 || next === 3)
         void fetch("/api/apply/progress", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ stage: "step-3", email: answers.email }),
+          body: JSON.stringify({ stage: next === 2 ? "step-2" : "step-3", email: answers.email }),
         }).catch(() => {});
       return;
     }
@@ -241,6 +238,7 @@ export default function ApplicationForm() {
           <>
             {input("firstName", "First name")}
             {input("email", "Email address", "email")}
+            {input("phone", "Phone number (include country code)", "tel")}
             <label className="consent">
               <input
                 type="checkbox"
@@ -257,18 +255,22 @@ export default function ApplicationForm() {
                 .
               </span>
             </label>
+          </>
+        )}
+        {step === 1 && (
+          <>
             {select("experience", "How long have you been trading?")}
             {select("challenge", "What is your biggest challenge in trading right now?")}
           </>
         )}
-        {step === 1 && (
+        {step === 2 && (
           <>
             {select("commitment", "Are you serious about becoming a profitable trader?")}
             {select("goals", "What do you hope to gain from working with Abel and the Wealthy Visions team?")}
             {select("time", "How much time per day can you dedicate to trading?")}
           </>
         )}
-        {step === 2 && (
+        {step === 3 && (
           <>
             {select("income", "What is your current monthly income?")}
             <p className="text-sm">
@@ -283,7 +285,6 @@ export default function ApplicationForm() {
         {last && (
           <>
             {input("lastName", "Last name")}
-            {input("phone", "Phone number (include country code)", "tel")}
             <label className="consent">
               <input
                 type="checkbox"

@@ -36,9 +36,17 @@ const text = z
   .max(100)
   .regex(/^[^\r\n<>]+$/);
 
+export const phone = z
+  .string()
+  .trim()
+  .max(28)
+  .regex(/^\+?[\d .()-]+$/, "Check your phone number.")
+  .refine((n) => /^\d{7,15}$/.test(n.replace(/\D/g, "")), "Enter a valid phone number with area code.");
+
 export const identity = z.object({
   firstName: text,
   email: z.string().trim().max(254).pipe(z.email("Check your email address.")),
+  phone,
   followUp: z.literal(true),
 });
 
@@ -60,12 +68,6 @@ export const readiness = z.object({
 
 export const contact = z.object({
   lastName: text,
-  phone: z
-    .string()
-    .trim()
-    .max(28)
-    .regex(/^\+?[\d .()-]+$/, "Check your phone number.")
-    .refine((n) => /^\d{7,15}$/.test(n.replace(/\D/g, "")), "Enter a valid phone number with area code."),
   consent: z.literal(true),
   marketing: z.boolean(),
 });

@@ -4,7 +4,7 @@ This document is the implementation map for the VSL funnel at `https://go.wealth
 
 ## Current production baseline (verified)
 
-- `/apply` is a 4-step Trading assessment. Email was previously collected only on the last step.
+- `/apply` is a 5-step Trading assessment. Email is collected on the first step.
 - Qualification is unchanged: book a call unless monthly income is under $2,000 or investment readiness is “Not at this time”. Beginners may qualify.
 - `/api/apply` writes Close first (`CLOSE_API_KEY`). ActiveCampaign was previously used only when `marketing` was opted in, using `ACTIVECAMPAIGN_URL`, `ACTIVECAMPAIGN_API_KEY`, `ACTIVECAMPAIGN_LIST_ID`, `ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID`, and `ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID`.
 - ActiveCampaign list **8** is **WVA VSL Funnel**.
@@ -157,9 +157,9 @@ curl -X POST https://go.wealthyvisions.com/api/internal/sales \
 
 ## Testing checklist before launch
 
-1. Step 1 requires first name, email, and follow-up consent. Continue creates or updates the ActiveCampaign contact on list 8 with `funnel:app-started`.
+1. Step 1 requires first name, email, phone number, and follow-up consent. Continue creates or updates the ActiveCampaign contact on list 8 with `funnel:app-started`.
 2. Turnstile and the honeypot still block the early submit when verification fails.
-3. Steps 2–4 keep the existing questions and qualification rules. Phone stays on the last step.
+3. Step 2 asks trading experience and biggest challenge. Steps 3–5 keep the remaining questions and qualification rules. Last name stays on the last step.
 4. Completing the assessment writes `funnel:app-completed` plus qualified or disqualified tags. Close still receives the lead.
 5. An ActiveCampaign outage does not block the redirect to `/book` or `/education`.
 6. Calendly embed URL includes UTMs and the applicant email.
