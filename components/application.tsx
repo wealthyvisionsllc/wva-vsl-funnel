@@ -280,6 +280,7 @@ export default function ApplicationForm() {
             <p className="text-sm">
               Joining the Wealthy Visions Ecosystem requires an investment in yourself and your trading future.
             </p>
+            {select("timeline", "When are you ready to start if this is a fit?")}
           </>
         )}
         {last && (

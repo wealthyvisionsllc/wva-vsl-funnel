@@ -15,7 +15,7 @@ const policies = {
       ],
       [
         "What we collect",
-        "We collect your first name, email and phone number as soon as you complete the first application step, then your last name, trading experience, challenges, commitment, goals, daily time availability, monthly income, investment readiness and consent choices as you continue. Do not share account credentials, brokerage numbers or other sensitive financial details.",
+        "We collect your first name, email and phone number as soon as you complete the first application step, then your last name, trading experience, challenges, commitment, goals, daily time availability, monthly income, investment readiness, start timing and consent choices as you continue. Do not share account credentials, brokerage numbers or other sensitive financial details.",
       ],
       [
         "Why we collect it",

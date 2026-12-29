@@ -48,6 +48,7 @@ export const FIELDS = {
   time: "WVA Daily Time",
   income: "WVA Monthly Income",
   investment: "WVA Investment Readiness",
+  timeline: "WVA Start Timing",
   callStart: "WVA Call Start",
   callCancelUrl: "WVA Call Cancel URL",
   callRescheduleUrl: "WVA Call Reschedule URL",
@@ -144,6 +145,7 @@ export function answerFields(answers: Record<string, string | undefined>) {
     [FIELDS.time, answers.time],
     [FIELDS.income, answers.income],
     [FIELDS.investment, answers.investment],
+    [FIELDS.timeline, answers.timeline],
   ];
   for (const [field, value] of pairs) if (value) values[field] = value.slice(0, 250);
   return values;

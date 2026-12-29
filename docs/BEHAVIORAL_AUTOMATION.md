@@ -5,7 +5,7 @@ This document is the implementation map for the VSL funnel at `https://go.wealth
 ## Current production baseline (verified)
 
 - `/apply` is a 5-step Trading assessment. Email is collected on the first step.
-- Qualification is unchanged: book a call unless monthly income is under $2,000 or investment readiness is “Not at this time”. Beginners may qualify.
+- Qualification: book a call unless monthly income is under $2,000, investment readiness is “Not at this time”, or start timing is later than 30 days or just exploring. Beginners may qualify.
 - `/api/apply` writes Close first (`CLOSE_API_KEY`). ActiveCampaign was previously used only when `marketing` was opted in, using `ACTIVECAMPAIGN_URL`, `ACTIVECAMPAIGN_API_KEY`, `ACTIVECAMPAIGN_LIST_ID`, `ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID`, and `ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID`.
 - ActiveCampaign list **8** is **WVA VSL Funnel**.
 - Tag **67** `assessment complete` is VIP portal onboarding, not this application. It is not reused.
@@ -75,7 +75,7 @@ Created on demand by name if missing:
 
 - First/last touch: `WVA First Touch Source/Medium/Campaign/Content/Term`, `WVA Last Touch Source/Medium/Campaign/Content/Term`
 - `WVA Referrer`, `WVA Landing Page`, `WVA Funnel`
-- Answers: `WVA Experience`, `WVA Challenge`, `WVA Commitment`, `WVA Goals`, `WVA Daily Time`, `WVA Monthly Income`, `WVA Investment Readiness`
+- Answers: `WVA Experience`, `WVA Challenge`, `WVA Commitment`, `WVA Goals`, `WVA Daily Time`, `WVA Monthly Income`, `WVA Investment Readiness`, `WVA Start Timing`
 - Call: `WVA Call Start`, `WVA Call Cancel URL`, `WVA Call Reschedule URL`
 - `WVA VSL Percent`, `WVA Webinar Watch Minutes`, `WVA Revenue`
 

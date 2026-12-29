@@ -13,6 +13,7 @@ const input = {
   time: questions.time[2],
   income: questions.income[2],
   investment: questions.investment[0],
+  timeline: questions.timeline[0],
   firstName: "Test",
   lastName: "Applicant",
   name: "Test Applicant",
@@ -31,7 +32,13 @@ test("server decides eligibility, even when the client submits a qualification f
   assert.ok(qualifies(assessment.parse({ ...input, experience: questions.experience[0] })));
   assert.ok(qualifies(assessment.parse({ ...input, investment: questions.investment[1] })));
   assert.ok(qualifies(assessment.parse({ ...input, commitment: questions.commitment[2] })));
-  for (const changes of [{ investment: questions.investment[2] }, { income: questions.income[0] }]) {
+  assert.ok(qualifies(assessment.parse({ ...input, timeline: questions.timeline[1] })));
+  for (const changes of [
+    { investment: questions.investment[2] },
+    { income: questions.income[0] },
+    { timeline: questions.timeline[2] },
+    { timeline: questions.timeline[3] },
+  ]) {
     const applicant = assessment.parse({ ...input, ...changes, qualified: true });
     assert.equal(qualifies(applicant), false);
     assert.equal("qualified" in applicant, false);
@@ -49,6 +56,7 @@ test("required fields, consent and spam checks", () => {
     { email: "wrong" },
     { income: "other" },
     { investment: "other" },
+    { timeline: "other" },
     { challenge: "other" },
     { goals: "Journal every decision." },
     { utm: { other: "no" } },

@@ -32,6 +32,7 @@ async function close(lead: Lead, key: string) {
     `Daily time: ${lead.time}`,
     `Monthly income: ${lead.income}`,
     `Investment readiness: ${lead.investment}`,
+    `Start timing: ${lead.timeline}`,
     `Contact consent: ${lead.consent}; email marketing consent: ${lead.marketing}`,
     ...Object.entries(lead.utm).map(([key, value]) => `${key}: ${value}`),
   ].join("\n");
@@ -128,6 +129,7 @@ export async function saveApplication(data: Application, qualified: boolean) {
           time: lead.time,
           income: lead.income,
           investment: lead.investment,
+          timeline: lead.timeline,
         }),
         ...attributionFields({ last: cleanUtm(lead.utm), funnel: "vsl" }),
       },

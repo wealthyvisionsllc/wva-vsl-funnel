@@ -27,6 +27,7 @@ export const questions = {
     "I need to know more before committing",
     "Not at this time",
   ],
+  timeline: ["Immediately", "Within the next 30 days", "Later than 30 days", "I am just exploring"],
 } as const;
 
 const text = z
@@ -64,6 +65,7 @@ export const background = z.object({
 export const readiness = z.object({
   income: z.enum(questions.income),
   investment: z.enum(questions.investment),
+  timeline: z.enum(questions.timeline),
 });
 
 export const contact = z.object({
@@ -98,7 +100,11 @@ export const assessment = identity
 export type Application = z.infer<typeof assessment>;
 export type Answers = Partial<Record<keyof Application | "followUp", string | boolean>>;
 
-// Matches the Fillout form: unqualified only if income is under $2,000 or they cannot invest now.
+// Unqualified if income is under $2,000, they cannot invest now, or they cannot start within 30 days.
 export function qualifies(data: Application) {
-  return data.income !== questions.income[0] && data.investment !== questions.investment[2];
+  return (
+    data.income !== questions.income[0] &&
+    data.investment !== questions.investment[2] &&
+    (data.timeline === questions.timeline[0] || data.timeline === questions.timeline[1])
+  );
 }
