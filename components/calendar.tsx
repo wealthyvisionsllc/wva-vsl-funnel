@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { funnel } from "@/lib/site";
-import { attributed, track } from "./tracking";
+import { attributed, campaign, currentIdentity, track } from "./tracking";
 
 declare global {
   interface Window {
@@ -26,6 +26,9 @@ export function Calendar() {
     const url = new URL(attributed(funnel.calendar));
     url.searchParams.set("hide_event_type_details", "1");
     url.searchParams.set("primary_color", "00794e");
+    const identity = currentIdentity();
+    if (identity?.email) url.searchParams.set("email", identity.email);
+    for (const [key, value] of Object.entries(campaign())) url.searchParams.set(key, value);
     window.Calendly.initInlineWidget({ url: url.href, parentElement: el, resize: true });
     const iframe = el.querySelector("iframe");
     if (iframe) iframe.title = "Schedule a free WVA strategy call";
@@ -82,7 +85,10 @@ export function Calendar() {
         className="cal-link"
         href={funnel.calendar}
         onClick={(e) => {
-          e.currentTarget.href = attributed(funnel.calendar);
+          const url = new URL(attributed(funnel.calendar));
+          const identity = currentIdentity();
+          if (identity?.email) url.searchParams.set("email", identity.email);
+          e.currentTarget.href = url.href;
         }}
         target="_blank"
         rel="noopener noreferrer"

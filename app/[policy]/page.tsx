@@ -15,19 +15,19 @@ const policies = {
       ],
       [
         "What we collect",
-        "We collect your name, email, phone number, trading experience, challenges, commitment, goals, daily time availability, monthly income, investment readiness and consent choices when you apply. Do not share account credentials, brokerage numbers or other sensitive financial details.",
+        "We collect your first name and email as soon as you complete the first application step, then your last name, phone number, trading experience, challenges, commitment, goals, daily time availability, monthly income, investment readiness and consent choices as you continue. Do not share account credentials, brokerage numbers or other sensitive financial details.",
       ],
       [
         "Why we collect it",
-        "We use this information to assess fit, contact you about your application, arrange a strategy call when that is the next step, offer the WVA Basics Trading Course when group coaching is not a good fit, and maintain our records. Educational and promotional emails require a separate opt-in. You can unsubscribe through the link in those emails.",
+        "We use this information to assess fit, follow up by email about an unfinished or completed application, arrange a strategy call when that is the next step, offer the WVA Basics Trading Course when group coaching is not a good fit, and maintain our records. You can unsubscribe from application follow-up at any time. Educational and promotional emails require a separate opt-in. You can unsubscribe through the link in those emails.",
       ],
       [
         "Service providers",
-        "We use Close for lead management, ActiveCampaign for opted-in emails, Calendly for appointments and Whop for the $49 Basics Trading Course checkout, community access and post-acceptance mentorship payments. Cloudflare Turnstile helps prevent automated submissions. Hosting and video providers may process technical details such as IP address and device information under their own policies.",
+        "We use Close for lead management, ActiveCampaign for application follow-up and opted-in emails, Calendly for appointments and Whop for the $49 Basics Trading Course checkout, community access and post-acceptance mentorship payments. Cloudflare Turnstile helps prevent automated submissions. Hosting and video providers may process technical details such as IP address and device information under their own policies.",
       ],
       [
         "Storage and analytics",
-        "We store campaign parameters for the browser session to understand how applicants found us. If configured and accepted, Google Analytics and Meta Pixel may use cookies and process page visits, video milestones, CTA clicks and conversion events. Change your choice using Cookie preferences. Third-party booking, checkout and video embeds may set their own cookies.",
+        "We store first-touch and last-touch campaign parameters, the landing page and referrer so we can understand how applicants found us. If you start an application or arrive from one of our emails, we may remember your email on this device to connect later application or video milestones to your contact record. A page visit alone is not treated as watching the presentation. If configured and accepted, Google Analytics, Meta Pixel and ActiveCampaign site tracking may use cookies and process page visits, video milestones, CTA clicks and conversion events. Change your choice using Cookie preferences. Third-party booking, checkout and video embeds may set their own cookies.",
       ],
       [
         "Retention and choices",

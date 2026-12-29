@@ -5,9 +5,17 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react";
-import { type Answers, background, contact, questions, readiness, trading } from "@/lib/assessment";
+import {
+  type Answers,
+  background,
+  contact,
+  identity,
+  questions,
+  readiness,
+  trading,
+} from "@/lib/assessment";
 import { funnel } from "@/lib/site";
-import { attributed, campaign, track } from "./tracking";
+import { attributed, attribution, campaign, identifyContact, track } from "./tracking";
 
 declare global {
   interface Window {
@@ -20,15 +28,15 @@ declare global {
 }
 
 const steps = [
-  { title: "Your trading experience", schema: trading },
+  { title: "How can we reach you?", schema: identity.and(trading) },
   { title: "Your commitment and goals", schema: background },
   { title: "Investment readiness", schema: readiness },
-  { title: "How can we reach you?", schema: contact },
+  { title: "Finish your application", schema: contact },
 ];
 
 export default function ApplicationForm() {
   const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<Answers>({ marketing: false, consent: false });
+  const [answers, setAnswers] = useState<Answers>({ marketing: false, consent: false, followUp: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [complete, setComplete] = useState("");
@@ -40,9 +48,10 @@ export default function ApplicationForm() {
   const started = useRef(false);
   const router = useRouter();
   const last = step === steps.length - 1;
+  const needsChallenge = !!funnel.turnstile && (step === 0 || last);
 
   useEffect(() => {
-    if (!last || !ready || !challenge.current || !window.turnstile) return;
+    if (!needsChallenge || !ready || !challenge.current || !window.turnstile) return;
     const id = window.turnstile.render(challenge.current, {
       sitekey: funnel.turnstile,
       theme: "dark",
@@ -60,7 +69,7 @@ export default function ApplicationForm() {
       window.turnstile?.remove(id);
       widget.current = undefined;
     };
-  }, [ready, last]);
+  }, [ready, needsChallenge, step]);
 
   function change(key: keyof Answers, value: string | boolean) {
     if (!started.current) {
@@ -99,14 +108,14 @@ export default function ApplicationForm() {
       </label>
     );
   }
-  function input(key: "email" | "phone" | "name", label: string, type = "text") {
+  function input(key: "email" | "phone" | "firstName" | "lastName", label: string, type = "text") {
     return (
       <label>
         {label}
         <input
           type={type}
           name={key}
-          autoComplete={key === "phone" ? "tel" : key}
+          autoComplete={key === "phone" ? "tel" : key === "email" ? "email" : key === "firstName" ? "given-name" : "family-name"}
           required
           maxLength={key === "email" ? 254 : key === "phone" ? 28 : 100}
           value={String(answers[key] || "")}
@@ -114,6 +123,24 @@ export default function ApplicationForm() {
         />
       </label>
     );
+  }
+  async function captureStart(website: FormDataEntryValue | null) {
+    const response = await fetch("/api/apply/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        firstName: answers.firstName,
+        email: answers.email,
+        followUp: answers.followUp,
+        website,
+        token,
+        utm: campaign(),
+        attribution: attribution(),
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    identifyContact(String(answers.email || ""), String(answers.firstName || ""));
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -125,9 +152,42 @@ export default function ApplicationForm() {
       if (field instanceof HTMLElement) field.focus();
       return setError(issue.message);
     }
-    if (!last) return go(step + 1);
-    if (funnel.turnstile && !token) return setError("Please complete the verification below.");
     const website = new FormData(event.currentTarget).get("website");
+    if (step === 0) {
+      if (funnel.turnstile && !token) return setError("Please complete the verification below.");
+      setBusy(true);
+      setError("");
+      try {
+        await captureStart(website);
+        setBusy(false);
+        go(1);
+        void fetch("/api/apply/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stage: "step-2", email: answers.email }),
+        }).catch(() => {});
+      } catch (err) {
+        setBusy(false);
+        setError(err instanceof Error ? err.message : "Network error. Please try again.");
+        if (widget.current) {
+          setToken("");
+          window.turnstile?.reset(widget.current);
+        }
+      }
+      return;
+    }
+    if (!last) {
+      const next = step + 1;
+      go(next);
+      if (next === 2)
+        void fetch("/api/apply/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stage: "step-3", email: answers.email }),
+        }).catch(() => {});
+      return;
+    }
+    if (funnel.turnstile && !token) return setError("Please complete the verification below.");
     setBusy(true);
     setError("");
     try {
@@ -179,6 +239,24 @@ export default function ApplicationForm() {
       <div className="fields" key={step}>
         {step === 0 && (
           <>
+            {input("firstName", "First name")}
+            {input("email", "Email address", "email")}
+            <label className="consent">
+              <input
+                type="checkbox"
+                name="followUp"
+                checked={!!answers.followUp}
+                required
+                onChange={(e) => change("followUp", e.target.checked)}
+              />
+              <span>
+                We’ll follow up by email about your application. You can unsubscribe anytime. I have read the{" "}
+                <Link href="/privacy" target="_blank">
+                  Privacy Policy
+                </Link>
+                .
+              </span>
+            </label>
             {select("experience", "How long have you been trading?")}
             {select("challenge", "What is your biggest challenge in trading right now?")}
           </>
@@ -204,8 +282,7 @@ export default function ApplicationForm() {
         )}
         {last && (
           <>
-            {input("name", "Full name")}
-            {input("email", "Email address", "email")}
+            {input("lastName", "Last name")}
             {input("phone", "Phone number (include country code)", "tel")}
             <label className="consent">
               <input
@@ -236,16 +313,16 @@ export default function ApplicationForm() {
               />
               <span>Send me WVA education and promotional emails. I can unsubscribe anytime. (Optional)</span>
             </label>
-            {funnel.turnstile && (
-              <>
-                <Script
-                  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-                  onReady={() => setReady(true)}
-                  onError={() => setError("Unable to load verification. Please refresh.")}
-                />
-                <div ref={challenge} />
-              </>
-            )}
+          </>
+        )}
+        {needsChallenge && (
+          <>
+            <Script
+              src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+              onReady={() => setReady(true)}
+              onError={() => setError("Unable to load verification. Please refresh.")}
+            />
+            <div ref={challenge} />
           </>
         )}
       </div>
