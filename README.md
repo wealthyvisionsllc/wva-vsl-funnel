@@ -22,7 +22,7 @@ Run `npm.cmd test`, `npm.cmd run lint`, `npm.cmd run build` and `npm.cmd start` 
 - `media.portrait` sets the founder photo. Set `media.dashboard` to replace the illustrative dashboard. Confirm founder copy and the business-supplied experience and reach claims before advertising.
 - `media.stories`: add only permissioned, substantiated material. Each entry requires `verified: true`, `attribution`, `category`, and at least one of `quote`, `image`, `video`. Include `alt` for images, `captions` for videos. Use portrait MP4s, optional poster images, and redact account identifiers. Until then the section links to the free community without invented endorsements.
 - `lib/assessment.ts`: change question options and `qualifies()` together. The application uses the same qualifying questions as the Fillout form. A booking is blocked only when monthly income is under $2,000 or the applicant is not ready to invest at this time. Beginners may qualify. Everyone else goes to `/education`, which confirms the application was received and offers the $49 WVA Basics Trading Course. `/book` requires a signed cookie issued only after a qualified application.
-- `app/[policy]/page.tsx`: complete all legal placeholders, effective dates, contact information, retention practices and jurisdiction-specific disclosures. Obtain legal/compliance review before removing the draft notices or sending paid traffic.
+- `app/[policy]/page.tsx`: Privacy, Terms and Risk pages for Wealthy Visions LLC. Counsel review is still recommended before paid traffic.
 
 ## Provider setup
 

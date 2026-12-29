@@ -24,6 +24,11 @@ export function Footer() {
         You can lose more than your initial investment. WVA provides education, not personalized investment
         advice. Past performance does not guarantee future results.
       </p>
+      <nav className="legal-links" aria-label="Legal">
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+        <Link href="/risk">Risk disclosure</Link>
+      </nav>
       <small>
         © {new Date().getFullYear()} {brand.name}. All rights reserved.
       </small>

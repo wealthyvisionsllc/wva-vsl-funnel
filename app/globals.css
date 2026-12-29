@@ -525,6 +525,19 @@ footer p {
   margin: 25px 0 16px;
   font-size: 12px;
 }
+footer .legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 16px;
+}
+footer .legal-links a {
+  color: #c4cfca;
+  font-size: 13px;
+}
+footer .legal-links a:hover {
+  color: var(--mint);
+}
 .cookie {
   position: fixed;
   z-index: 20;
