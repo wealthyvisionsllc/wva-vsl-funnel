@@ -2,6 +2,7 @@ import { recordContact } from "@/lib/activecampaign";
 import { upsertLead, upsertOpportunity } from "@/lib/close";
 import { mapCalendlyEvent } from "@/lib/funnel-events";
 import { normalizeEmail } from "@/lib/identity-key";
+import { previewForceFailure, runDownstream } from "@/lib/provider-error";
 import { verifyCalendlySignature } from "@/lib/signing";
 
 export async function POST(request: Request) {
@@ -27,22 +28,30 @@ export async function POST(request: Request) {
   if (mapped.ignore) return Response.json({ ok: true, ignored: mapped.reason });
   const [firstName, ...rest] = mapped.name.split(/\s+/);
   const email = normalizeEmail(mapped.email);
-  await recordContact({
-    email,
-    firstName,
-    lastName: rest.join(" "),
-    tags: mapped.tags,
-    fields: mapped.fields,
-    subscribe: true,
-  });
-  const leadId = await upsertLead({ email, name: mapped.name, source: "calendly" });
-  if (leadId)
-    await upsertOpportunity({
-      leadId,
-      kind: mapped.opportunity === "canceled" ? "canceled" : mapped.opportunity === "no-show" ? "no-show" : "booked",
-      calendlyEventUri: mapped.eventUri,
-      calendlyInviteeUri: mapped.inviteeUri,
-      appointmentTime: mapped.startTime,
+  const eventId = mapped.inviteeUri || mapped.eventUri || email;
+  const result = await runDownstream("calendly", eventId, async () => {
+    if (previewForceFailure(request)) throw new Error("forced downstream failure");
+    await recordContact({
+      email,
+      firstName,
+      lastName: rest.join(" "),
+      tags: mapped.tags,
+      fields: mapped.fields,
+      subscribe: true,
+      strict: true,
     });
-  return Response.json({ ok: true });
+    const leadId = await upsertLead({ email, name: mapped.name, source: "calendly", required: true });
+    if (process.env.CLOSE_API_KEY && !leadId) throw new Error("Close lead upsert failed");
+    if (leadId)
+      await upsertOpportunity({
+        leadId,
+        kind: mapped.opportunity === "canceled" ? "canceled" : mapped.opportunity === "no-show" ? "no-show" : "booked",
+        calendlyEventUri: mapped.eventUri,
+        calendlyInviteeUri: mapped.inviteeUri,
+        appointmentTime: mapped.startTime,
+      });
+    return { ok: true };
+  });
+  if (!result.ok) return result.response;
+  return Response.json(result.value);
 }

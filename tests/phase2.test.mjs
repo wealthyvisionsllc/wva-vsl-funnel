@@ -53,6 +53,8 @@ test("Whop product classification ignores ICE and flags VIP", () => {
   assert.equal(classifyWhopProduct({ title: "ICE Method Playbook" }), "ice");
   assert.equal(classifyWhopProduct({ title: "WVA Basics Trading Course" }), "basics");
   assert.equal(classifyWhopProduct({ title: "Live Trade Room" }), "ltr");
+  assert.equal(classifyWhopProduct({ productId: "prod_YltqIwDLEgAQ9" }), "ltr");
+  assert.equal(classifyWhopProduct({ productId: "prod_NjbRcio8zKfbt" }), "basics");
 });
 
 test("Zoom and Whop signatures accept valid payloads and reject tampering", () => {

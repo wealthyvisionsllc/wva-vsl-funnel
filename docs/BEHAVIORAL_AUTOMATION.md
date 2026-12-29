@@ -42,7 +42,9 @@ Both funnels write to the same ActiveCampaign contact record and the same sales 
 | VSL started / 25 / 50 / 75 / completed | Player play and timeupdate events | Verified watch | `vsl:started`, `vsl:25`, `vsl:50`, `vsl:75`, `vsl:completed` |
 | VSL offer reached | Player currentTime >= `NEXT_PUBLIC_VSL_OFFER_AT` | Verified only after the timestamp is configured | `vsl:offer-reached` |
 | Webinar registered / attended / watch / offer / no-show | Signed `/api/webhooks/zoom` | Verified Zoom webhook | `webinar:*` tags and `webinar:watch-minutes` |
-| VIP purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `funnel:closed-won`, `client:vip-onboarding`, `sales_won=won` |
+| VIP purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `funnel:closed-won`, `client:vip-onboarding`, `Active Community Member` (105), `sales_won=won`, collected revenue |
+| Live Trade Room purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `purchase:ltr`, `Active Community Member` (105) |
+| Basics purchase | Signed `/api/webhooks/whop` | Verified Whop webhook | `purchase:basics` only |
 
 A page visit alone never writes a VSL watch tag. Anonymous watch milestones stay in `localStorage` (`wva:vsl`) and attach after the visitor becomes identifiable.
 
@@ -87,7 +89,11 @@ Create these before launch if they are still missing. The code will create a tex
 - `whop_processed_ids`, `sales_won`
 - Application answers and `WVA VSL Percent`, `WVA Revenue` if those titles are still used
 
-`first_funnel` is written only when empty. `last_funnel` updates on later funnel events.
+Fields 4–11 (`first_*`) are write-once: they are set only when empty. Fields 12–19 (`last_*`) always update. Completing an application does not overwrite `first_funnel`.
+
+Contacts who unsubscribed or bounced from list 8 or master list 3 are never re-subscribed. Tags and fields can still update.
+
+Calendly, Zoom, Whop, webinar, and internal sales handlers return 5xx when an ActiveCampaign or Close write fails after signature verification, so the provider retries. Zoom `endpoint.url_validation` still answers 200. Bad signatures stay 401/4xx. Failures log `[PROVIDER_ERROR]` with `provider`, `eventId`, `step`, and `error`. Zoom and Whop event markers are written only after every write succeeds.
 
 ## Tags that still need to be created
 
@@ -222,6 +228,7 @@ For preview testing, replace the host with the preview URL.
 6. Every later event must include `x-zm-signature` and `x-zm-request-timestamp`. The signed message is `v0:{timestamp}:{raw body}`.
 7. Require webinar registration so participant events include the registrant email. Zoom often omits email for guests who are not on the host account; those events are ignored and logged by the missing-email path.
 8. Set `WEBINAR_OFFER_AT_MINUTES` to the minute the offer starts. Registration and replay links stay in `WEBINAR_REGISTRATION_URL` and `WEBINAR_REPLAY_URL` until the real pages exist.
+9. Recurring Sunday sessions share a webinar id. Registration stores `webinar_session_id` and `webinar_occurrence_id`. `webinar.ended` tags only registrants whose occurrence matches.
 
 Sample validation body:
 
@@ -244,7 +251,7 @@ Sample registration body:
 5. Copy the `ws_...` secret into `WHOP_WEBHOOK_SECRET`. Do not strip the prefix.
 6. Signature headers: `webhook-id`, `webhook-timestamp`, `webhook-signature` (`v1,<base64>`). Signed string is `{id}.{timestamp}.{raw body}`.
 
-VIP product `prod_qQEFitREHpuid` marks the contact won. Basics and Live Trade Room only get optional purchase tags. ICE products are ignored.
+VIP product `prod_qQEFitREHpuid` marks the contact won, adds tag 105, and records the collected payment amount (`final_amount` or `total`, then plan price, then 2499). The same amount is the Close opportunity value. Funnel attribution uses `last_funnel`, then `first_funnel`. `whop_processed_ids` keeps a rolling set of recent payment and membership ids. If the contact is already closed-won or the Close lead already has a won opportunity, a later payment or membership event does not create another opportunity and does not re-add `client:vip-onboarding`. Live Trade Room `prod_YltqIwDLEgAQ9` adds `purchase:ltr` and tag 105. Basics `prod_NjbRcio8zKfbt` adds `purchase:basics` only. ICE products are ignored.
 
 ### Close pipeline
 
@@ -268,6 +275,10 @@ Missing opportunity statuses fail softly with a log. There is no Call Attended o
 3. Sign join and leave events and confirm watch minutes accumulate in field 3.
 4. End the webinar and confirm no-show, left-before-offer, or offer-reached.
 5. Replay the same Zoom `event_ts` and confirm no second minute increment.
-6. Sign a Whop VIP `payment.succeeded` and confirm tag 118, onboarding tag, `sales_won`, and one won opportunity at 2499.
-7. Replay the same payment id and confirm it is ignored.
+6. Sign a Whop VIP `payment.succeeded` and confirm tags 118, 133, and 105, `sales_won`, collected revenue, and one won opportunity at that amount.
+7. Replay the same payment id, then send the matching membership event, and confirm one won opportunity and one onboarding tag.
 8. Submit the same application email twice and confirm Close still has one lead.
+9. Confirm an unsubscribed contact stays unsubscribed after an application and a Calendly event.
+10. Force a downstream write failure and confirm the handler returns 5xx.
+11. End two occurrences of the same webinar id and confirm they do not cross-tag.
+12. Confirm `first_funnel` is not overwritten when a later event writes `last_funnel`.

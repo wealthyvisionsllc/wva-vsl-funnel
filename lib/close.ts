@@ -264,6 +264,11 @@ export async function upsertOpportunity(input: {
     return created.id as string;
   } catch (error) {
     console.error("WVA Close opportunity upsert skipped:", error instanceof Error ? error.message : "unknown");
-    return null;
+    throw error;
   }
+}
+
+export async function leadHasWonOpportunity(leadId: string) {
+  const lead = (await closeFetch(`/lead/${leadId}/`)) as CloseLead;
+  return (lead.opportunities || []).some((item) => item.status_type === "won");
 }

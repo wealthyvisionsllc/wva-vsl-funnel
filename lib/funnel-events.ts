@@ -29,11 +29,13 @@ export const TAGS = {
   vipOnboarding: "client:vip-onboarding",
   purchaseBasics: "purchase:basics",
   purchaseLtr: "purchase:ltr",
+  activeMember: "Active Community Member",
   unqualified: "Unqualified lead",
 } as const;
 
 export const TAG_IDS: Record<string, string> = {
   "Unqualified lead": "102",
+  "Active Community Member": "105",
   "funnel:app-step-3": "107",
   "funnel:app-started": "108",
   "funnel:app-step-2": "109",
@@ -137,6 +139,7 @@ export const FIELD_IDS: Record<string, string> = {
   webinar_processed_events: "30",
   whop_processed_ids: "31",
   sales_won: "32",
+  "WVA Revenue": "41",
 };
 
 export const FIRST_TOUCH_FIELDS = [
@@ -153,6 +156,10 @@ export const FIRST_TOUCH_FIELDS = [
 export const STRATEGY_CALL_NAME = "WVA Trading Strategy Call";
 export const STRATEGY_CALL_SLUG = "wva-trading-strategy-call";
 export const VIP_PRODUCT_ID = "prod_qQEFitREHpuid";
+export const LTR_PRODUCT_ID = "prod_YltqIwDLEgAQ9";
+export const BASICS_PRODUCT_ID = "prod_NjbRcio8zKfbt";
+export const VIP_PLAN_PRICE = 2499;
+export const WHOP_PROCESSED_LIMIT = 20;
 
 export type ApplicationStage = "started" | "step-2" | "step-3" | "completed";
 export type VslMilestone = "visited" | "started" | "25" | "50" | "75" | "offer-reached" | "completed";
@@ -419,11 +426,68 @@ export function zoomSession(object: ZoomObject = {}) {
   };
 }
 
+export function sameWebinarSession(
+  fields: Record<string, string>,
+  session: { sessionId: string; occurrenceId: string },
+) {
+  if (!session.sessionId || fields[FIELDS.webinarSessionId] !== session.sessionId) return false;
+  if (!session.occurrenceId) return false;
+  return fields[FIELDS.webinarOccurrenceId] === session.occurrenceId;
+}
+
 export function classifyWhopProduct(input: { productId?: string; title?: string }) {
   const title = (input.title || "").toLowerCase();
   if (input.productId === VIP_PRODUCT_ID || title.includes("vip group coaching")) return "vip" as const;
+  if (input.productId === BASICS_PRODUCT_ID || title.includes("basics")) return "basics" as const;
+  if (input.productId === LTR_PRODUCT_ID || title.includes("live trade room") || title.includes("ltr"))
+    return "ltr" as const;
   if (title.includes("ice")) return "ice" as const;
-  if (title.includes("basics")) return "basics" as const;
-  if (title.includes("live trade room") || title.includes("ltr")) return "ltr" as const;
   return "other" as const;
+}
+
+export function rollingIds(current: string, next: string, limit = WHOP_PROCESSED_LIMIT) {
+  const ids = current
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (next && !ids.includes(next)) ids.push(next);
+  return ids.slice(-limit).join(",");
+}
+
+function moneyAmount(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  if (value && typeof value === "object" && "amount" in value)
+    return moneyAmount((value as { amount?: unknown }).amount);
+  return null;
+}
+
+export function collectedWhopAmount(data: Record<string, unknown> = {}) {
+  for (const key of ["final_amount", "total", "amount_charged", "presentment_total", "usd_total", "subtotal"]) {
+    const amount = moneyAmount(data[key]);
+    if (amount !== null) return amount;
+  }
+  return null;
+}
+
+export function planWhopAmount(data: Record<string, unknown> = {}, product: "vip" | "basics" | "ltr" | "ice" | "other") {
+  const plan = (data.plan && typeof data.plan === "object" ? data.plan : {}) as Record<string, unknown>;
+  for (const key of ["initial_price", "renewal_price", "price"]) {
+    const amount = moneyAmount(plan[key] ?? data[key]);
+    if (amount !== null) return amount;
+  }
+  if (product === "vip") return VIP_PLAN_PRICE;
+  return null;
+}
+
+export function whopRevenue(data: Record<string, unknown> = {}, product: "vip" | "basics" | "ltr" | "ice" | "other") {
+  return collectedWhopAmount(data) ?? planWhopAmount(data, product);
+}
+
+export function lastTouchFunnel(fields: Record<string, string>) {
+  const value = fields[FIELDS.lastFunnel] || fields[FIELDS.funnel] || "other";
+  return value === "vsl" || value === "webinar" ? value : "other";
 }

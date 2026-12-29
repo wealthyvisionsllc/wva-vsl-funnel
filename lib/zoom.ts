@@ -4,6 +4,7 @@ import {
   TAGS,
   minutesBetween,
   reachedOffer,
+  sameWebinarSession,
   zoomSession,
 } from "./funnel-events";
 import { normalizeEmail } from "./identity-key";
@@ -30,11 +31,25 @@ async function alreadyProcessed(email: string, key: string) {
   return (fields[FIELDS.webinarProcessed] || "").split(",").includes(key);
 }
 
-async function markProcessed(email: string, key: string, fields: Record<string, string>) {
+async function processedValue(email: string, key: string) {
   const contact = await findContact(email);
   const current = contact ? (await readFields(contact.id))[FIELDS.webinarProcessed] || "" : "";
-  const next = [...current.split(",").filter(Boolean), key].slice(-30).join(",");
-  return { ...fields, [FIELDS.webinarProcessed]: next };
+  return [...current.split(",").filter(Boolean), key].slice(-30).join(",");
+}
+
+async function markProcessed(email: string, key: string) {
+  await recordContact({
+    email,
+    fields: { [FIELDS.webinarProcessed]: await processedValue(email, key) },
+    subscribe: false,
+    strict: true,
+  });
+}
+
+async function requireLead(input: Parameters<typeof upsertLead>[0]) {
+  const leadId = await upsertLead({ ...input, required: true });
+  if (process.env.CLOSE_API_KEY && !leadId) throw new Error("Close lead upsert failed");
+  return leadId;
 }
 
 export async function handleZoomEvent(body: ZoomBody) {
@@ -62,14 +77,15 @@ export async function handleZoomEvent(body: ZoomBody) {
       firstName: object.registrant?.first_name,
       lastName: object.registrant?.last_name,
       tags: [TAGS.webinarRegistered],
-      fields: await markProcessed(email, key, {
+      fields: {
         ...sessionFields,
         [FIELDS.funnel]: "webinar",
-      }),
+      },
       subscribe: true,
       preserveFirstTouch: true,
+      strict: true,
     });
-    const leadId = await upsertLead({
+    const leadId = await requireLead({
       email,
       name: [object.registrant?.first_name, object.registrant?.last_name].filter(Boolean).join(" "),
       funnel: "webinar",
@@ -83,6 +99,7 @@ export async function handleZoomEvent(body: ZoomBody) {
         source: "zoom-webinar",
         zoomSessionId: session.sessionId,
       });
+    await markProcessed(email, key);
     return { ok: true };
   }
 
@@ -97,7 +114,7 @@ export async function handleZoomEvent(body: ZoomBody) {
     const tags: string[] = [TAGS.webinarAttended];
     if (body.event === "webinar.participant_joined") {
       fields[FIELDS.webinarJoinTime] = object.participant?.join_time || "";
-    } else {
+    } else if (current[FIELDS.webinarLeaveTime] !== (object.participant?.leave_time || "")) {
       const added = minutesBetween(current[FIELDS.webinarJoinTime] || session.sessionDate, object.participant?.leave_time);
       const total = (Number(current[FIELDS.webinarMinutes]) || 0) + added;
       fields[FIELDS.webinarMinutes] = String(total);
@@ -109,11 +126,13 @@ export async function handleZoomEvent(body: ZoomBody) {
       email,
       firstName: object.participant?.user_name,
       tags,
-      fields: await markProcessed(email, key, fields),
+      fields,
       subscribe: true,
       preserveFirstTouch: true,
+      strict: true,
     });
-    await upsertLead({ email, name: object.participant?.user_name, funnel: "webinar", source: "zoom-webinar" });
+    await requireLead({ email, name: object.participant?.user_name, funnel: "webinar", source: "zoom-webinar" });
+    await markProcessed(email, key);
     return { ok: true };
   }
 
@@ -121,11 +140,11 @@ export async function handleZoomEvent(body: ZoomBody) {
     const registrants = await contactsWithTag(TAGS.webinarRegistered);
     for (const contact of registrants) {
       const fields = await readFields(contact.id);
-      if (!session.sessionId || fields[FIELDS.webinarSessionId] !== session.sessionId) continue;
+      if (!sameWebinarSession(fields, session)) continue;
       const email = normalizeEmail(contact.email);
       const attended = !!fields[FIELDS.webinarJoinTime] || !!fields[FIELDS.webinarMinutes];
       if (!attended) {
-        await recordContact({ email, tags: [TAGS.webinarNoShow], subscribe: false });
+        await recordContact({ email, tags: [TAGS.webinarNoShow], subscribe: false, strict: true });
         continue;
       }
       const leftAt = fields[FIELDS.webinarLeaveTime];
@@ -133,9 +152,9 @@ export async function handleZoomEvent(body: ZoomBody) {
         reachedOffer(session.sessionDate, leftAt, offerMinutes()) ||
         (offerMinutes() > 0 && Number(fields[FIELDS.webinarMinutes] || 0) >= offerMinutes())
       ) {
-        await recordContact({ email, tags: [TAGS.webinarOffer], subscribe: false });
+        await recordContact({ email, tags: [TAGS.webinarOffer], subscribe: false, strict: true });
       } else if (offerMinutes() > 0) {
-        await recordContact({ email, tags: [TAGS.webinarLeftBeforeOffer], subscribe: false });
+        await recordContact({ email, tags: [TAGS.webinarLeftBeforeOffer], subscribe: false, strict: true });
       }
     }
     return { ok: true };

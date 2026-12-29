@@ -1,11 +1,18 @@
-import { findContact, readFields, recordContact } from "./activecampaign";
-import { FIELDS, TAGS, classifyWhopProduct } from "./funnel-events";
+import { contactHasTag, findContact, readFields, recordContact } from "./activecampaign";
+import {
+  FIELDS,
+  TAGS,
+  classifyWhopProduct,
+  lastTouchFunnel,
+  rollingIds,
+  whopRevenue,
+} from "./funnel-events";
 import { normalizeEmail } from "./identity-key";
-import { upsertLead, upsertOpportunity } from "./close";
+import { findLeadByEmail, leadHasWonOpportunity, upsertLead, upsertOpportunity } from "./close";
 
 type WhopEvent = {
   type?: string;
-  data?: {
+  data?: Record<string, unknown> & {
     id?: string;
     customer_email?: string | null;
     email?: string | null;
@@ -29,6 +36,16 @@ function emailOf(data: NonNullable<WhopEvent["data"]>) {
   return normalizeEmail(data.customer_email || data.user?.email || data.email || "");
 }
 
+function markersOf(data: NonNullable<WhopEvent["data"]>) {
+  return [data.id, data.membership_id].filter((value): value is string => !!value);
+}
+
+async function closeAlreadyWon(email: string) {
+  if (!process.env.CLOSE_API_KEY) return false;
+  const lead = await findLeadByEmail(email);
+  return lead ? leadHasWonOpportunity(lead.id) : false;
+}
+
 export async function handleWhopEvent(event: WhopEvent) {
   const type = event.type || "";
   if (!["payment.succeeded", "membership.went_valid", "membership.activated"].includes(type))
@@ -38,49 +55,76 @@ export async function handleWhopEvent(event: WhopEvent) {
   const product = classifyWhopProduct(productOf(data));
   if (product === "ice" || product === "other") return { ignored: product };
   if (!email) return { ignored: "missing-email" };
-  const marker = data.id || data.membership_id || "";
+  const markers = markersOf(data);
   const contact = await findContact(email);
-  if (contact && marker) {
-    const fields = await readFields(contact.id);
-    if ((fields[FIELDS.whopProcessed] || "").split(",").includes(marker)) return { duplicate: true };
-  }
+  const existing = contact ? await readFields(contact.id) : {};
+  const processed = existing[FIELDS.whopProcessed] || "";
+  if (markers.some((id) => processed.split(",").includes(id))) return { duplicate: true };
+  const nextProcessed = markers.reduce((current, id) => rollingIds(current, id), processed);
+
   if (product === "basics" || product === "ltr") {
     await recordContact({
       email,
-      tags: [product === "basics" ? TAGS.purchaseBasics : TAGS.purchaseLtr],
-      fields: marker ? { [FIELDS.whopProcessed]: marker } : {},
+      tags: [
+        product === "basics" ? TAGS.purchaseBasics : TAGS.purchaseLtr,
+        ...(product === "ltr" ? [TAGS.activeMember] : []),
+      ],
       subscribe: false,
+      strict: true,
     });
+    if (nextProcessed)
+      await recordContact({
+        email,
+        fields: { [FIELDS.whopProcessed]: nextProcessed },
+        subscribe: false,
+        strict: true,
+      });
     return { ok: true, product };
   }
-  const existing = contact ? await readFields(contact.id) : {};
-  const funnel = (existing[FIELDS.funnel] || existing[FIELDS.lastFunnel] || "other") as "vsl" | "webinar" | "other";
+
+  const funnel = lastTouchFunnel(existing);
+  const revenue = whopRevenue(data, "vip");
+  const closeWon = await closeAlreadyWon(email);
+  const acWon =
+    existing[FIELDS.wonMarker] === "won" || (contact ? await contactHasTag(contact.id, TAGS.closedWon) : false);
+  const skipNewDeal = closeWon;
   await recordContact({
     email,
-    tags: [TAGS.closedWon, TAGS.vipOnboarding],
+    tags: skipNewDeal || acWon ? [TAGS.closedWon, TAGS.activeMember] : [TAGS.closedWon, TAGS.vipOnboarding, TAGS.activeMember],
     fields: {
       [FIELDS.wonMarker]: "won",
-      [FIELDS.revenue]: "2499",
-      ...(marker ? { [FIELDS.whopProcessed]: marker } : {}),
+      ...(revenue !== null ? { [FIELDS.revenue]: String(revenue) } : {}),
     },
     subscribe: false,
+    strict: true,
   });
-  const leadId = await upsertLead({
-    email,
-    funnel,
-    source: funnel,
-    statusId: process.env.CLOSE_CUSTOMER_STATUS_ID || "stat_pdc3ztP80mTGkOJFwD1AxoP4pPHG1msLYvTUYajWuIO",
-  });
-  if (leadId)
-    await upsertOpportunity({
-      leadId,
-      kind: "won",
-      valueCents: 249900,
-      note: `VIP Group Coaching · funnel ${funnel}`,
+  if (!skipNewDeal) {
+    const leadId = await upsertLead({
+      email,
       funnel,
       source: funnel,
-      whopPaymentId: data.id || "",
-      whopProductId: productOf(data).productId,
+      statusId: process.env.CLOSE_CUSTOMER_STATUS_ID || "stat_pdc3ztP80mTGkOJFwD1AxoP4pPHG1msLYvTUYajWuIO",
+      required: true,
     });
-  return { ok: true, product: "vip" };
+    if (process.env.CLOSE_API_KEY && !leadId) throw new Error("Close lead upsert failed");
+    if (leadId)
+      await upsertOpportunity({
+        leadId,
+        kind: "won",
+        valueCents: Math.round((revenue ?? 2499) * 100),
+        note: `VIP Group Coaching · funnel ${funnel}`,
+        funnel,
+        source: funnel,
+        whopPaymentId: data.id || "",
+        whopProductId: productOf(data).productId,
+      });
+  }
+  if (nextProcessed)
+    await recordContact({
+      email,
+      fields: { [FIELDS.whopProcessed]: nextProcessed },
+      subscribe: false,
+      strict: true,
+    });
+  return { ok: true, product: "vip", ...(skipNewDeal ? { duplicate: true } : {}) };
 }

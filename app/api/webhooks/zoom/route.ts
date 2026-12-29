@@ -1,4 +1,5 @@
 import { handleZoomEvent } from "@/lib/zoom";
+import { previewForceFailure, runDownstream } from "@/lib/provider-error";
 import { verifyZoomSignature, zoomValidationResponse } from "@/lib/signing";
 
 export async function POST(request: Request) {
@@ -36,6 +37,11 @@ export async function POST(request: Request) {
     )
   )
     return Response.json({ ok: false }, { status: 401 });
-  const result = await handleZoomEvent(body);
-  return Response.json({ ok: true, ...result });
+  const eventId = `${body.event || "zoom"}:${body.event_ts || ""}`;
+  const result = await runDownstream("zoom", eventId, async () => {
+    if (previewForceFailure(request)) throw new Error("forced downstream failure");
+    return handleZoomEvent(body);
+  });
+  if (!result.ok) return result.response;
+  return Response.json({ ok: true, ...result.value });
 }

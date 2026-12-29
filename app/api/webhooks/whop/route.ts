@@ -1,4 +1,5 @@
 import { handleWhopEvent } from "@/lib/whop";
+import { previewForceFailure, runDownstream } from "@/lib/provider-error";
 import { verifyWhopSignature } from "@/lib/signing";
 
 export async function POST(request: Request) {
@@ -26,6 +27,11 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ ok: false }, { status: 400 });
   }
-  const result = await handleWhopEvent(body);
-  return Response.json({ ok: true, ...result });
+  const eventId = String(body.data?.id || body.data?.membership_id || request.headers.get("webhook-id") || "");
+  const result = await runDownstream("whop", eventId, async () => {
+    if (previewForceFailure(request)) throw new Error("forced downstream failure");
+    return handleWhopEvent(body);
+  });
+  if (!result.ok) return result.response;
+  return Response.json({ ok: true, ...result.value });
 }

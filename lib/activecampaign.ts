@@ -131,10 +131,12 @@ export async function readFields(contactId: string) {
   return values;
 }
 
+const BLOCKED_LIST_STATUSES = new Set(["2", "3"]);
+
 export async function setFields(
   contactId: string,
   values: Record<string, string>,
-  { preserveFirstTouch = false } = {},
+  { preserveFirstTouch = true } = {},
 ) {
   if (!Object.keys(values).length) return;
   const existing = preserveFirstTouch ? await readFields(contactId) : {};
@@ -150,12 +152,38 @@ export async function setFields(
   }
 }
 
+export async function contactListStatuses(contactId: string) {
+  const data = await ac(`/contacts/${contactId}/contactLists`);
+  return ((data.contactLists as { list?: string; status?: string | number }[] | undefined) || []).map((row) => ({
+    list: String(row.list || ""),
+    status: String(row.status ?? ""),
+  }));
+}
+
+export async function maySubscribe(contactId: string) {
+  const funnelList = process.env.ACTIVECAMPAIGN_LIST_ID || "8";
+  const masterList = process.env.ACTIVECAMPAIGN_MASTER_LIST_ID || "3";
+  const rows = await contactListStatuses(contactId);
+  return !rows.some(
+    (row) => (row.list === funnelList || row.list === masterList) && BLOCKED_LIST_STATUSES.has(row.status),
+  );
+}
+
 export async function addToFunnelList(contactId: string) {
+  if (!(await maySubscribe(contactId))) return false;
   const list = process.env.ACTIVECAMPAIGN_LIST_ID || "8";
   await ac("/contactLists", {
     method: "POST",
     body: JSON.stringify({ contactList: { list, contact: contactId, status: 1 } }),
   });
+  return true;
+}
+
+export async function contactHasTag(contactId: string, tagName: string) {
+  const tagId = TAG_IDS[tagName] || (await ensureTag(tagName));
+  const data = await ac(`/contacts/${contactId}/contactTags`);
+  const rows = (data.contactTags as { tag?: string }[] | undefined) || [];
+  return rows.some((row) => String(row.tag) === String(tagId));
 }
 
 export async function contactsWithTag(tagName: string) {
@@ -179,19 +207,22 @@ export async function recordContact(input: {
   fields?: Record<string, string>;
   subscribe?: boolean;
   preserveFirstTouch?: boolean;
+  strict?: boolean;
 }) {
   if (!acConfigured()) {
     console.error("WVA ActiveCampaign is not configured; skipping contact sync.");
+    if (input.strict) throw new Error("ActiveCampaign is not configured");
     return null;
   }
   try {
     const contactId = await syncContact({ ...input, email: normalizeEmail(input.email) });
     if (input.subscribe !== false) await addToFunnelList(contactId);
     for (const tag of input.tags || []) await addTag(contactId, tag);
-    if (input.fields) await setFields(contactId, input.fields, { preserveFirstTouch: input.preserveFirstTouch });
+    if (input.fields) await setFields(contactId, input.fields, { preserveFirstTouch: input.preserveFirstTouch !== false });
     return contactId;
   } catch (error) {
     console.error("WVA ActiveCampaign sync skipped:", error instanceof Error ? error.message : "unknown");
+    if (input.strict) throw error;
     return null;
   }
 }

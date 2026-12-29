@@ -83,6 +83,8 @@ function providers(t) {
     if (String(url).includes("/tags?")) return Response.json({ tags: [] });
     if (String(url).includes("/fields?")) return Response.json({ fields: [] });
     if (String(url).includes("/fieldValues")) return Response.json({ fieldValues: [] });
+    if (String(url).includes("/contactLists") && (!options.method || options.method === "GET"))
+      return Response.json({ contactLists: [] });
     if (String(url).includes("/contacts?")) return Response.json({ contacts: [] });
     if (String(url).endsWith("/tags")) return Response.json({ tag: { id: "201" } });
     if (String(url).endsWith("/fields")) return Response.json({ field: { id: "301" } });

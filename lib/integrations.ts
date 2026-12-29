@@ -93,7 +93,8 @@ async function subscribe(lead: Lead) {
   );
   const { contact } = await sync.json();
   if (!contact?.id) throw new Error("Missing ActiveCampaign contact");
-  await post(`${api}/contactLists`, { contactList: { list, contact: contact.id, status: 1 } }, headers);
+  const { addToFunnelList } = await import("./activecampaign");
+  await addToFunnelList(String(contact.id));
   if (lead.qualified) return;
   const tag = process.env.ACTIVECAMPAIGN_UNQUALIFIED_TAG_ID;
   const automation = process.env.ACTIVECAMPAIGN_NURTURE_AUTOMATION_ID;
@@ -152,6 +153,7 @@ export async function saveApplication(data: Application, qualified: boolean) {
         ...attributionFields({ last: cleanUtm(lead.utm), funnel: "vsl" }),
       },
       subscribe: true,
+      preserveFirstTouch: true,
     });
   } catch {
     console.error("WVA ActiveCampaign completion sync needs review for CRM record:", leadId, lead.submittedAt);
