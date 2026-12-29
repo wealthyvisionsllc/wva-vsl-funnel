@@ -54,9 +54,10 @@ export async function POST(request: Request) {
   const alreadyTagged = contact ? await contactHasTag(contact.id, tag) : false;
   const current = contact ? await readFields(contact.id) : {};
   const recording = await publicReplay();
+  const watched = parsed.data.watchSeconds || 0;
   const minutes = Math.max(
     Number(current[FIELDS.webinarMinutes] || 0) || 0,
-    Math.round((parsed.data.watchSeconds || 0) / 60),
+    watched > 0 ? Math.max(1, Math.ceil(watched / 60)) : 0,
   );
   const fields: Record<string, string> = {
     [FIELDS.lastFunnel]: "webinar",

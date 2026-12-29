@@ -53,11 +53,25 @@ async function writeTmpManifest(manifest: ReplayManifest) {
   await writeFile(join(tmpDir(), "manifest.json"), JSON.stringify(manifest));
 }
 
+function newerManifest(left: ReplayManifest | null, right: ReplayManifest | null) {
+  if (!left) return right;
+  if (!right) return left;
+  const leftAt = left.recordings.at(-1)?.createdAt || "";
+  const rightAt = right.recordings.at(-1)?.createdAt || "";
+  if (right.recordings.length !== left.recordings.length) return right.recordings.length > left.recordings.length ? right : left;
+  return rightAt > leftAt ? right : left;
+}
+
 async function readCacheManifest(): Promise<ReplayManifest | null> {
   try {
     const { getCache } = await import("@vercel/functions");
-    const cached = await getCache({ namespace: "wva-replay" }).get("manifest");
-    if (cached && typeof cached === "object") return cached as ReplayManifest;
+    const cache = getCache({ namespace: "wva-replay" });
+    const first = await cache.get("manifest");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const second = await cache.get("manifest");
+    const left = first && typeof first === "object" ? (first as ReplayManifest) : null;
+    const right = second && typeof second === "object" ? (second as ReplayManifest) : null;
+    return newerManifest(left, right);
   } catch {
     /* Preview cache is optional. */
   }
